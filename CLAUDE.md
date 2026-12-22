@@ -9,7 +9,7 @@ This file holds the repo-specific delivery rules.
 |---|---|
 | Tracker | `github: Sovun/IV` |
 | Setup | `npm install` |
-| Verify | `npx tsc --noEmit` (healthy: no output) and `npm run lint` (healthy: `0 errors`; the `no-page-custom-font` warning in `layout.tsx` is known) |
+| Verify | `npx tsc --noEmit` (healthy: no output) and `npm run lint` (healthy: no output) |
 | Branch naming | `<slug>` for untracked work; `<type>/<issue#>-<slug>` once an issue exists |
 | Commit style | `Area: summary` (e.g. `Home: replace placeholder highlights with an interactive floor plan`) |
 | Merge strategy | squash |

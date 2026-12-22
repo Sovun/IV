@@ -18,6 +18,7 @@
 - [Головна, українською](https://ivolga.com.ua/ua): те саме українською
 - [Gallery, English](https://ivolga.com.ua/en/portfolio): all work by category
 - [Галерея, українською](https://ivolga.com.ua/ua/portfolio)
+- By section: [kitchens](https://ivolga.com.ua/en/portfolio/kitchens), [wardrobes and bedrooms](https://ivolga.com.ua/en/portfolio/wardrobes), [doors](https://ivolga.com.ua/en/portfolio/doors), [stairs](https://ivolga.com.ua/en/portfolio/stairs), [tables](https://ivolga.com.ua/en/portfolio/tables), [studies](https://ivolga.com.ua/en/portfolio/studies), [bathrooms and saunas](https://ivolga.com.ua/en/portfolio/bathrooms), [décor](https://ivolga.com.ua/en/portfolio/decor)
 
 ## Українською
 
