@@ -48,7 +48,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         </header>
         <Works
           want={t('portfolio.want')}
-          works={SELECTED.map(({ src, area, hinge }) => ({ photo: photo(src), area, hinge, caption: t(`captions.${area}`) }))}
+          works={SELECTED.map(({ src, area }) => ({ photo: photo(src), area, caption: t(`captions.${area}`) }))}
         />
       </section>
 

@@ -250,23 +250,11 @@ html.no-gl .hero__room, html:not(.motion) .hero__room, html.no-gl .swatches, htm
 .hung__photo { position: absolute; inset: 0; overflow: clip; }
 .hung__photo img { transition: scale 0.9s var(--close); }
 @media (hover: hover) { button:hover > .hung__photo img, button:hover .hung__photo img { scale: 1.035; } }
-.hung__frame { position: relative; display: block; perspective: 2400px; }
+.hung__frame { position: relative; display: block; }
 .hung__frame img { object-fit: cover; }
 .hung__caption { display: inline-block; margin-top: 10px; padding-bottom: 3px; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat; transition: background-size 0.6s var(--close); }
 @media (hover: hover) { .hung button:hover .hung__caption { background-size: 100% 1.5px; } }
-.hung__front { display: none; }
-html.motion .hung__front { display: block; position: absolute; inset: 0; background: var(--wood); transform-origin: 0 50%; transition: transform 0.42s cubic-bezier(0.16, 0.8, 0.3, 1), opacity 0s 0.42s; }
-.hung__frame { perspective-origin: 0 50%; }
-.hung__front, .wall__more button { background-size: auto max(100%, 530px) !important; }
-.hung__front { transform-style: preserve-3d; box-shadow: inset 0 0 0 1px rgb(26 28 25 / 0.12); }
-.hung__front::before { content: ''; position: absolute; top: 50%; right: 18px; width: 5px; height: min(42%, 170px); translate: 0 -50%; border-radius: 1px; background: #22231f; }
-.hung__front::after { content: ''; position: absolute; inset: 0 0 0 auto; width: 13px; background: var(--wood); filter: brightness(0.7); transform-origin: 100% 50%; transform: rotateY(90deg); }
-[data-hinge='right'] .hung__front::before { right: auto; left: 18px; }
-[data-hinge='right'] .hung__front::after { inset: 0 auto 0 0; transform-origin: 0 50%; transform: rotateY(-90deg); }
-[data-hinge='right'] .hung__frame { perspective-origin: 100% 50%; }
-html.motion [data-hinge='right'] .hung__front { transform-origin: 100% 50%; }
-html.motion .hung.is-open .hung__front { transform: rotateY(-90deg); opacity: 0; }
-html.motion .hung.is-open[data-hinge='right'] .hung__front { transform: rotateY(90deg); }
+.wall__more button { background-size: auto max(100%, 530px) !important; }
 @media (min-width: 900px) {
   .hung--a { grid-column: 1 / 8; }
   .hung--b { grid-column: 9 / 13; }
@@ -418,7 +406,7 @@ html.motion:not(.no-gl) .process li[data-now] h3 { color: var(--ink); }
 .wall { --row: 150px; --gap: 12px; display: flex; flex-wrap: wrap; gap: var(--gap); }
 .wall li { flex: var(--ratio) 1 calc(var(--ratio) * var(--row)); aspect-ratio: var(--ratio); }
 .wall button { display: block; width: 100%; height: 100%; }
-.wall .hung__frame { overflow: visible; cursor: zoom-in; perspective: 1800px; }
+.wall .hung__frame { overflow: visible; cursor: zoom-in; }
 /* the last place is a closed front with the rest of the photos behind it */
 .wall .wall__more { flex: 1 1 200px; min-height: 120px; aspect-ratio: auto; perspective: 1400px; background: linear-gradient(100deg, #a98d6c, #d0b896); }
 .wall__more button { position: relative; padding: 18px 20px; background: var(--wood); color: var(--front-ink); font-size: 1.25rem; font-weight: 500; text-align: left; transform-origin: 0 50%; transition: transform 0.6s var(--close); }

@@ -62,8 +62,8 @@ serif without copying it.
 ## Motion
 
 - Fronts: open 0.95 s `power3.inOut`, close with `softClose` (src/cabinet/ease.ts).
-- Selected works: every photo sits behind its own front, which flicks open in 0.42 s, starting just before the photo shows. On hover the
-  photo comes forward a little; a front never covers a photo again.
+- Opening doors belong to the hero cabinet. Selected works are plain photos: nothing covers them while you scroll, and on
+  hover the photo comes forward a little.
 - Gallery: plain photos, nothing in the way. "More" is a closed front in the last place.
 - Process: scrolling only picks the step. The step plays to its end by itself in about a second, so the drawing is never
   left half done. Measuring is a survey on site (laser level, +1,000 mark, every size taken more than once); drawing is
