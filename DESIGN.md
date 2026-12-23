@@ -66,6 +66,10 @@ serif without copying it.
 - The hero cabinet is made all the way round: fronts have framed backs, sit on cup hinges with arms that follow the door,
   flaps hang on two telescopic stays and stop level, handles stand on posts, edges are veneered, insides are pale wood.
   Nothing in it may pass through anything else, and an open door may not cover the finish samples.
+- With a mouse every front of it can be pulled open or shut. It follows the hand and stays exactly where it is left,
+  doors and flaps alike; pointing at it moves it no more. Its label is printed on the front and turns with it, and moves
+  onto the free part of the photo once the front is half out of the way. A click on an open front shuts it, a click on a shut one steps inside, as before.
+  The view stands still while the pointer is on a front.
 - Opening doors belong to the hero cabinet. Selected works are plain photos: nothing covers them while you scroll, and on
   hover the photo comes forward a little. Three of them have a close-up of the same piece laid over a corner; it slides
   out once, as a drawer does, and stays out.
@@ -78,7 +82,8 @@ serif without copying it.
   The alcove is only there for the survey. Once made, the piece stands free by a wall, turned to show its side, its depth and
   its shadow: inside the alcove it reads as a flat picture.
   What was measured stays: the socket on the wall comes back on the drawing and behind its opening in the back panel. Fronts
-  end on one line, the joints between them are dark, and nothing raw shows once the piece is hung.
+  end on one line, the joints between them are dark, and nothing raw shows once the piece is hung. Its veneer is to scale:
+  leaves 27 cm wide, book-matched from the axis out, three to a front, so the figure runs on from front to front.
 - Phone: as the first compartment moves up the screen its photo leans in, 1.7 times at most, on the oven cabinet at its
   left. A portrait window wide enough for the big cabinet walks to the same spot.
 - Buttons are flap fronts: the face tips up and the next face is behind it.

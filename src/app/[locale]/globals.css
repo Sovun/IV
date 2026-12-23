@@ -150,6 +150,7 @@ section[tabindex]:focus { outline: none; }
 .cell img { object-fit: cover; }
 .cell__front { display: none; position: absolute; inset: 1.5px; background: var(--wood); container-type: size; }
 .cell__front::before { content: ''; position: absolute; inset: clamp(18px, 15cqmin, 42px); box-shadow: inset 0 0 0 2px rgb(58 34 16 / 0.5), inset 0 0 0 14px rgb(255 240 214 / 0.12), inset 0 0 0 15.5px rgb(58 34 16 / 0.42); }        /* the frame, until the scene draws a real one */
+.cell__face { position: absolute; inset: 0; transform-origin: 0 0; pointer-events: none; }
 .cell__tag { position: absolute; left: 0; bottom: 0; right: 0; padding: 40px 20px 18px; color: #fff; font-weight: 500; line-height: 1.2; background: linear-gradient(transparent, rgb(20 22 19 / 0.62)); transition: color 0.35s; }
 .cell a:focus-visible { outline-offset: -6px; outline-color: #fff; box-shadow: inset 0 0 0 9px var(--ink); z-index: 1; }
 
@@ -166,9 +167,12 @@ html.motion:not(.no-gl) .cell:not([data-front='niche']) .cell__tag { background:
 .hero.is-gl .hero__floor { background: none; }
 .hero.is-gl .cell:not([data-front='niche'], [data-lit='yes']) .cell__tag { translate: calc(var(--panel) - 10px) calc(12px - var(--panel)); }        /* on the panel, clear of the moulding */
 .hero.is-gl .cell[data-front='right']:not([data-lit='yes']) .cell__tag { translate: calc(10px - var(--panel)) calc(12px - var(--panel)); }
-.hero.is-gl .cell__tag { transition: opacity 0.22s; }
-.hero.is-gl .cell[data-lit='turning'] .cell__tag { opacity: 0; }
+.hero.is-gl .cell[data-front='pair']:not([data-lit='yes']) .cell__tag { right: 50%; padding-right: calc(var(--panel) * 2 - 20px); font-size: 16px; translate: calc(var(--panel) - 16px) calc(12px - var(--panel)); }        /* on one of the two doors */
+.hero.is-gl .cell__tag { transition: none; }
 .hero.is-gl .cell[data-lit='yes'] .cell__tag { translate: var(--in-x) var(--in-y); text-shadow: 0 0 14px rgb(20 22 19 / 0.7); }        /* onto the photo, which stands deeper */
+.hero.is-gl .cell[data-lit='yes']:is([data-front='right'], [data-front='pair']) .cell__tag { right: var(--clear, 0px); }        /* past a door that is half open */
+.hero.is-gl .cell[data-lit='yes'][data-front='pair'] .cell__tag { left: var(--clear, 0px); }
+.hero.is-gl .cell[data-lit='yes'][data-front='down'] .cell__tag { bottom: var(--clear, 0px); }
 
 .swatches { position: relative; display: flex; align-items: flex-end; gap: 7px; }
 .swatches__name { position: absolute; left: 0; bottom: calc(138% + 8px); font-size: 14px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
@@ -199,6 +203,8 @@ html.motion:not(.no-gl) .cell:not([data-front='niche']) .cell__tag { background:
   .hero__copy h1 { margin-left: -0.04em; }
   .swatches { position: absolute; z-index: 2; right: calc(var(--m) + (100% - var(--m) * 2) * (5 / 12 + 0.05) + 34px);        /* clear of the wardrobe's door when it is wide open */
     bottom: calc(var(--sill) + 12px + var(--cab) * var(--low) + 17px); }
+  [data-hand='near'], [data-hand='near'] .cell a { cursor: grab; }
+  [data-hand='on'], [data-hand='on'] * { cursor: grabbing !important; user-select: none; }
   .hero__floor { position: absolute; z-index: -1; inset: auto 0 0; height: var(--sill); }
   .hero__floor p { position: absolute; left: var(--m); bottom: 0; line-height: calc(var(--sill) - 12px); }
   .hero__copy p { margin: 0.9em 0 1.3em; }
@@ -244,7 +250,7 @@ html.motion:not(.no-gl) .cell:not([data-front='niche']) .cell__tag { background:
 @media (max-width: 359px) { .head__tg, .swatches__name { display: none; } .hero h1 { font-size: 2.5rem; } }
 html.no-gl .hero__room, html:not(.motion) .hero__room, html.no-gl .swatches, html:not(.motion) .swatches { display: none; }
 .hero__floor p:has(span:empty), html.no-gl .hero__floor p, html:not(.motion) .hero__floor p { visibility: hidden; }
-@media (hover: hover) { .cell a:hover .cell__tag { text-decoration: underline 1.5px; text-underline-offset: 6px; } }
+@media (hover: hover) { :not([data-hand]) > .hero__wall .cell a:hover .cell__tag, .cell:not([data-lit='yes']) a:hover .cell__tag { text-decoration: underline 1.5px; text-underline-offset: 6px; } }
 
 /* ── selected works ── */
 .works { padding: clamp(72px, 10vw, 160px) var(--m) clamp(80px, 11vw, 180px); }

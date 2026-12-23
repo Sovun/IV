@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import type { CellSpec, HeroScene, Layout } from '@/cabinet/hero-scene'
+import type { CellSpec, HeroScene, Hold, Layout } from '@/cabinet/hero-scene'
 import { softClose, smooth, clamp } from '@/cabinet/ease'
 import { getFinish, onFinish } from '@/lib/finish'
 import type { Section } from '@/lib/sections'
@@ -51,6 +51,7 @@ export default function Hero({ items, title, lede, cta, ctaHref, more, fit, room
     const roomEl = el.querySelector<HTMLElement>('.hero__room')!
     const photo = roomEl.querySelector('img')!
     const cells = [...el.querySelectorAll<HTMLElement>('[data-cell]')]
+    const faces = cells.map(c => c.querySelector<HTMLElement>('.cell__face')!), tags = cells.map(c => c.querySelector('.cell__tag')!)
     if (!motionOn()) return
     // the wide and the narrow page are two different cabinets: build the other one when the window changes sides
     const mq = matchMedia(WIDE), swap = () => setLayout(n => n + 1)
@@ -121,19 +122,26 @@ export default function Hero({ items, title, lede, cta, ctaHref, more, fit, room
       el.classList.add('is-gl')
 
       // ── doors ──
-      const state = items.map((it, i) => ({ v: sc.amount(i), rest: wide ? it.section.rest : Math.max(it.section.rest, 0.82) }))
-      const paint = (i: number) => {
-        sc.open(i, state[i].v)
-        // a label is printed on the closed front or on the lit photo, and steps out while the door passes
-        const lit = state[i].v > 0.7 ? 'yes' : state[i].v > 0.36 ? 'turning' : 'no'
-        if (cells[i].dataset.lit !== lit) cells[i].dataset.lit = lit
+      const state = items.map((it, i) => ({ v: sc.amount(i), rest: wide ? it.section.rest : Math.max(it.section.rest, 0.82), own: false }))        // own: left there by the visitor
+      const paint = (i: number) => sc.open(i, state[i].v)
+      // a label is printed on the front and turns with it; once there is room it is on the photo, past the front's edge
+      const label = (i: number) => {
+        const c = cells[i], f = items[i].section.front, was = c.dataset.lit, lit = sc.clear(i, was === 'yes')
+        if (was !== (lit ? 'yes' : 'no')) {
+          c.dataset.lit = lit ? 'yes' : 'no'
+          if (was) tags[i].animate({ opacity: [0, 0, 1] }, 320)
+        }
+        if (f === 'niche') return
+        faces[i].style.transform = lit ? 'none' : sc.face(i)
+        const e = sc.inset(i), own = f === 'down' ? e.bottom + 6 : f === 'right' ? e.right + 2 : e.left + 2        // how far in it stands anyway, less a gap
+        if (lit) c.style.setProperty('--clear', `${Math.max(0, sc.cover(i) - own).toFixed(1)}px`)
       }
       items.forEach((_, i) => paint(i))
-      const swing = (i: number, to: number, delay = 0) => {
+      const swing = (i: number, to: number, delay = 0, pace = 1) => {
         if (items[i].section.front === 'niche') return null
         const opening = to > state[i].v
         return gsap.to(state[i], {
-          v: to, delay, duration: opening ? 0.95 : 1.15, ease: opening ? 'power3.inOut' : softClose, overwrite: true, onUpdate: () => paint(i),
+          v: to, delay, duration: (opening ? 0.95 : 1.15) * pace, ease: opening ? 'power3.inOut' : softClose, overwrite: true, onUpdate: () => paint(i),
         })
       }
       // first look: the doors open one after another
@@ -143,19 +151,91 @@ export default function Hero({ items, title, lede, cta, ctaHref, more, fit, room
 
       cells.forEach((c, i) => {
         const a = c.querySelector('a')!
-        const hold = () => { swing(i, 1); preloadLead(items[i].section.lead) }
-        const drop = () => { swing(i, state[i].rest) }
-        on(a, 'pointerenter', e => { if ((e as PointerEvent).pointerType !== 'touch') hold() })
-        on(a, 'pointerleave', e => { if ((e as PointerEvent).pointerType !== 'touch') drop() })
-        on(a, 'focus', () => { if (a.matches(':focus-visible')) hold() })
-        on(a, 'blur', drop)
+        on(a, 'focus', () => { if (a.matches(':focus-visible')) { swing(i, 1); preloadLead(items[i].section.lead) } })
+        on(a, 'blur', () => { swing(i, state[i].rest) })
       })
+
+      // ── the pointer and the hand ──
+      // Pointing at a compartment opens it. A front can be pulled: it follows the hand and stays exactly where it is left.
+      // From then on it is the visitor's, and pointing at it moves it no more.
+      let walked = 0, stepping = false
+      let at = -1, onFront = false
+      let hand: { hold: Hold; cell: number; x: number; y: number; moved: boolean; to: number } | null = null
+      const under = (e: PointerEvent) => {
+        const t = e.target as Element, cell = cells.indexOf(t.closest<HTMLElement>('[data-cell]')!), r = stage.getBoundingClientRect()
+        const x = e.clientX - r.left, y = e.clientY - r.top
+        return { cell, x, y, hold: cell < 0 && t.closest('a, button') ? null : sc.pick(x, y) }
+      }
+      const point = (i: number, front: boolean) => {
+        if (i === at && front === onFront) return
+        const came = i !== at
+        if (came && at >= 0) swing(at, state[at].rest)
+        at = i; onFront = front
+        if (i < 0) return
+        if (front) return
+        if (!state[i].own) swing(i, 1)
+        preloadLead(items[i].section.lead)
+      }
+      const open = (i: number) => state[i].v > (state[i].own ? 0.02 : 0.5)
+      const leave = (i: number, to: number) => {
+        const s = state[i]
+        s.rest = to; s.own = true; at = i; onFront = to > 0
+        swing(i, to, 0, 0.35 + 0.65 * Math.abs(to - s.v))
+      }
+      const letGo = () => {
+        if (!hand?.moved) return
+        leave(hand.hold.i, hand.to < 0.03 ? 0 : hand.to)        // the catch takes a front that is all but shut
+        delete stage.dataset.hand
+      }
+      if (wide) {
+        on(stage, 'pointermove', ev => {
+          const e = ev as PointerEvent
+          if (e.pointerType === 'touch' || stepping) return
+          if (walked > 0.02) { if (hand?.moved) { letGo(); hand = null } return }
+          if (hand && !e.buttons) hand = null          // let go of somewhere the page did not hear about
+          if (!hand) {
+            const { cell, hold } = under(e), front = !!hold && open(hold.i)
+            if (hold) stage.dataset.hand = 'near'; else delete stage.dataset.hand
+            return point(front ? hold.i : cell, front)
+          }
+          if (!hand.moved) {
+            if (Math.hypot(e.clientX - hand.x, e.clientY - hand.y) < 5) return
+            hand.moved = true; stage.dataset.hand = 'on'; stage.setPointerCapture(e.pointerId)
+          }
+          const r = stage.getBoundingClientRect(), i = hand.hold.i, to = sc.pull(hand.hold, e.clientX - r.left, e.clientY - r.top)
+          hand.to = to
+          gsap.to(state[i], { v: to, duration: 0.18, ease: 'power2.out', overwrite: true, onUpdate: () => paint(i) })
+        })
+        on(stage, 'pointerdown', ev => {
+          const e = ev as PointerEvent
+          hand = null
+          if (e.pointerType === 'touch' || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || stepping || walked > 0.02) return
+          const { hold, cell } = under(e)
+          if (hold) hand = { hold, cell, x: e.clientX, y: e.clientY, moved: false, to: 0 }
+        })
+        on(stage, 'mousedown', e => { if (hand) e.preventDefault() })          // or the browser drags the link and selects the text
+        on(stage, 'pointercancel', () => { letGo(); hand = null })
+        on(stage, 'pointerup', letGo)
+        on(stage, 'pointerleave', () => { if (!hand?.moved && !stepping) { point(-1, false); delete stage.dataset.hand } })
+        // a pulled door is not a click; a click on an open front pushes it shut; on a closed one it is the link's own.
+        // Heard on the window, ahead of the page's own handler for links (Motion), which would leave for the section
+        on(window, 'click', ev => {
+          const h = hand; hand = null
+          if (!h || (ev as MouseEvent).detail === 0 || !stage.contains(ev.target as Node)) return
+          const i = h.hold.i, shut = open(i)
+          if (!h.moved && !shut && h.cell === i) return
+          ev.preventDefault(); ev.stopPropagation()
+          if (!h.moved) leave(i, shut ? 0 : 1)
+        }, { capture: true })
+      }
 
       // ── eye ──
       const eye = { x: 0, y: 0 }, ref = { w: stage.clientWidth, h: stage.clientHeight }
       const ex = gsap.quickTo(eye, 'x', { duration: 1.1, ease: 'power3.out' }), ey = gsap.quickTo(eye, 'y', { duration: 1.1, ease: 'power3.out' })
       if (wide) on(stage, 'pointermove', e => {
         const p = e as PointerEvent
+        // the room stands still for a hand: it would move the front away from it
+        if (stage.dataset.hand) { ex(eye.x); ey(eye.y); return }
         ex((p.clientX / innerWidth - 0.5) * ref.w * 0.34); ey(-(p.clientY / innerHeight - 0.5) * ref.h * 0.26)
       }, { passive: true })
 
@@ -164,7 +244,6 @@ export default function Hero({ items, title, lede, cta, ctaHref, more, fit, room
       let inView = true
       const io = new IntersectionObserver(([e]) => { inView = e.isIntersecting }, { rootMargin: '80px' })
       io.observe(stage); undo.push(() => io.disconnect())
-      let walked = 0
       const tick = (t: number) => {
         if (!inView || document.hidden) return
         if (wide) sc.look(eye.x + Math.sin(t * 0.42) * 26, eye.y + Math.cos(t * 0.31) * 12)
@@ -175,7 +254,7 @@ export default function Hero({ items, title, lede, cta, ctaHref, more, fit, room
           const c = cells[kitchen].getBoundingClientRect(), k = smooth(0.7, 0.2, (c.top + c.height / 2) / innerHeight)
           sc.lean(kitchen, 1 + (OVEN.zoom - 1) * k, OVEN.x, OVEN.y)
         }
-        sc.render()
+        if (sc.render()) items.forEach((_, i) => label(i))
       }
       gsap.ticker.add(tick); undo.push(() => gsap.ticker.remove(tick))
 
@@ -212,6 +291,7 @@ export default function Hero({ items, title, lede, cta, ctaHref, more, fit, room
         if (!wide || walked > 0.02 || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
         e.preventDefault(); e.stopPropagation()
         const { href, section } = items[i]
+        stepping = true
         router.prefetch(href); preloadLead(section.lead)
         swing(i, 1)
         const w = { p: 0 }
@@ -278,7 +358,7 @@ export default function Hero({ items, title, lede, cta, ctaHref, more, fit, room
                 <a href={href} data-step={section.lead}>
                   <Image data-photo src={section.lead} alt={alt} fill sizes={i === 0 ? '100vw' : '(min-width: 900px) 30vw, 60vw'} loading="eager" fetchPriority={i === 0 ? 'high' : 'auto'} />
                   <span className="cell__front" aria-hidden="true" />
-                  <span className="cell__tag">{label}</span>
+                  <span className="cell__face"><span className="cell__tag">{label}</span></span>
                 </a>
               </li>
             ))}
