@@ -10,7 +10,7 @@ import {
 } from 'three'
 import { Drafting, type Words } from './drafting'
 import { clamp, lerp, smooth, softClose } from './ease'
-import { board, FinishKit, mesh, plane } from './kit'
+import { board, contactTexture, FinishKit, mesh, plane } from './kit'
 import { BAY, D, DOOR, DRAWER, FOOT, FRONT, H, LEVEL, NICHE, SHEET, SHELF, SHELVES, SOCKET, T, W, type Sheet } from './wardrobe'
 
 /** Soft shade where a wall of the niche meets its neighbours: left, right, top, bottom of the plane. */
@@ -24,6 +24,30 @@ function corners(l: number, r: number, t: number, b: number) {
     f.addColorStop(0, `rgb(74 82 70 / ${0.3 * on})`); f.addColorStop(0.4, `rgb(74 82 70 / ${0.09 * on})`); f.addColorStop(1, 'rgb(74 82 70 / 0)')
     g.fillStyle = f; g.fillRect(0, 0, 128, 128)
   }
+  const m = new CanvasTexture(c); m.colorSpace = SRGBColorSpace; return m
+}
+
+/** The same soft shade as a transparent layer, for the back of a compartment. */
+function hollow() {
+  const c = document.createElement('canvas'); c.width = c.height = 64
+  const g = c.getContext('2d')!, px = g.createImageData(64, 64)
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const near = (d: number, reach: number) => Math.max(0, 1 - d / reach) ** 2
+    const a = 0.5 * near(y, 44) + 0.34 * near(x, 26) + 0.2 * near(63 - x, 26) + 0.14 * near(63 - y, 18)
+    px.data.set([44, 32, 20, 255 * Math.min(0.62, a)], (y * 64 + x) * 4)
+  }
+  g.putImageData(px, 0, 0)
+  const m = new CanvasTexture(c); m.colorSpace = SRGBColorSpace; return m
+}
+/** A plain wall that gives way to the page towards its edges. */
+function plaster() {
+  const w = 1024, h = 256, c = document.createElement('canvas'); c.width = w; c.height = h
+  const g = c.getContext('2d')!, px = g.createImageData(w, h)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const a = smooth(0.4, 0.82, 1 - Math.abs((2 * x) / w - 1)) * smooth(0, 0.6, y / h)
+    px.data.set([244, 245, 241, a > 0 ? 255 * a + (Math.random() - 0.5) * 12 : 0], (y * w + x) * 4)       // a little grain, or the fade shows its steps
+  }
+  g.putImageData(px, 0, 0)
   const m = new CanvasTexture(c); m.colorSpace = SRGBColorSpace; return m
 }
 
@@ -41,6 +65,12 @@ export class BuildScene {
   private lines: LineSegments
   private lineMat = new LineBasicMaterial({ color: '#1D4A3D', transparent: true })
   private site = new Group()            // what stands in the niche while it is measured
+  private niche = new Group()           // the alcove itself: it hides the sides, so it is gone once the piece is made
+  private hall = new Group()            // the wall and the shade the finished piece stands against
+  private plaster = new MeshBasicMaterial({ transparent: true, depthWrite: false })
+  private contact = new MeshBasicMaterial({ transparent: true, depthWrite: false })
+  private hollow = new MeshBasicMaterial({ transparent: true, depthWrite: false })
+  private ends: { m: Mesh; dir: number }[] = []       // the veneered end panels
   private laser = new MeshBasicMaterial({ color: '#17a86b', transparent: true, depthWrite: false })
   private haze = new MeshBasicMaterial({ color: '#17a86b', transparent: true, depthWrite: false })
   private sheet: Sheet = 'full'
@@ -84,11 +114,12 @@ export class BuildScene {
     const outline = new Shape([[-900, 0], [-ow / 2, 0], [-ow / 2, oh], [ow / 2, oh], [ow / 2, 0], [900, 0], [900, 900], [-900, 900]].map(([x, y]) => new Vector2(x, y)))
     const hide = mesh(new ShapeGeometry(outline), new MeshBasicMaterial({ colorWrite: false })), wall = mesh(new ShapeGeometry(outline), this.shade, true, true)
     hide.renderOrder = -2
-    for (const m of [hide, wall]) { m.position.z = D / 2 - 0.6; this.scene.add(m) }
+    for (const m of [hide, wall]) { m.position.z = D / 2 - 0.6; this.niche.add(m) }
     const inner = (w: number, h: number, at: [number, number, number], rx: number, ry: number, color: string, shade: [number, number, number, number]) => {
       const m = mesh(plane(w, h), new MeshStandardMaterial({ color, map: corners(...shade), roughness: 1, transparent: true }), false, true)
-      m.position.set(...at); m.rotation.set(rx, ry, 0); this.scene.add(m)
+      m.position.set(...at); m.rotation.set(rx, ry, 0); this.niche.add(m)
     }
+    this.scene.add(this.niche)
     const back = -D / 2 - 1, mid = -0.6, deep = D + 1
     inner(ow, oh, [0, oh / 2, back], 0, 0, '#dcdfd6', [1, 1, 0.7, 0.8])
     inner(deep, oh, [-ow / 2 - 0.4, oh / 2, mid], 0, Math.PI / 2, '#ced2c7', [0, 1, 0.5, 0.6])
@@ -96,6 +127,14 @@ export class BuildScene {
     inner(ow + 1, deep, [0, oh + 0.4, mid], Math.PI / 2, 0, '#b9beb2', [0.6, 0.6, 0, 1])
     inner(ow, deep, [0, 0.1, mid], -Math.PI / 2, 0, '#d3d5cb', [0.7, 0.7, 1, 0])
     this.survey(back, mid, deep)
+
+    // a wall behind the finished piece, its shadow on it, and the dark line where furniture meets the floor
+    this.plaster.map = plaster(); this.contact.map = contactTexture(); this.hollow.map = hollow()
+    const behind = mesh(plane(1100, 460), this.plaster), cast = mesh(plane(1100, 460), this.shade, false, true), foot = mesh(plane(W + 46, D + 34), this.contact)
+    behind.position.set(0, 230, back - 0.6); cast.position.set(0, 230, back - 0.4)
+    behind.renderOrder = -1
+    foot.rotation.x = -Math.PI / 2; foot.position.set(2, 0.2, 12)
+    this.hall.add(behind, cast, foot); this.scene.add(this.hall)
 
     const segs: { g: BufferGeometry; x: number; y: number; z: number }[] = []
     const put = (w: number, h: number, t: number, at: [number, number, number], from: [number, number, number], order: number) => {
@@ -111,8 +150,8 @@ export class BuildScene {
     put(T, H, D, [-W / 2 + T / 2, yc, 0], [0, 0, 110], 1)
     put(T, H, D, [W / 2 - T / 2, yc, 0], [0, 0, 110], 1.4)
     put(W - 2 * T, H - 2 * T, 1, [0, yc, -D / 2 + 0.6], [0, 0, 140], 2)
-    put(T, H - 2 * T, D - 2, [-bay, yc, 0], [0, 0, 110], 2.8)
-    put(T, H - 2 * T, D - 2, [bay, yc, 0], [0, 0, 110], 3.2)
+    put(T, H - 2 * T, D - 0.4, [-bay, yc, 0], [0, 0, 110], 2.8)
+    put(T, H - 2 * T, D - 0.4, [bay, yc, 0], [0, 0, 110], 3.2)
     put(W, T, D, [0, y0 + H - T / 2, 0], [0, 0, 110], 4)
     const sh = (x: number, w: number, y: number, o: number) => put(w, SHELF, D - 6, [x, y0 + y, 0], [0, 0, 130], o)
     const sw = W / 2 - bay - T, sx = bay + sw / 2 + T / 2
@@ -122,6 +161,20 @@ export class BuildScene {
 
     put(sw, 2, 3, [-sx, y0 + 177, 0], [0, 0, 130], 5.8)                                       // hanging rail
     this.boards[this.boards.length - 1].m.material = new MeshStandardMaterial({ color: '#2b2c28', roughness: 0.45, metalness: 0.3 })
+
+    // shade in the depth of every compartment
+    const bays: [number, number, number[]][] = [[-sx, sw, SHELVES.left], [0, bay * 2 - T, [DRAWER.from + DRAWER.n * DRAWER.step, ...SHELVES.mid]], [sx, sw, SHELVES.right]]
+    for (const [x, w, shelves] of bays) {
+      const at = [T, ...shelves, H - T]
+      for (let i = 1; i < at.length; i++) {
+        const m = mesh(plane(w, at[i] - at[i - 1] - SHELF), this.hollow); m.position.set(x, y0 + (at[i] + at[i - 1]) / 2, -D / 2 + 1.4); this.hall.add(m)
+      }
+    }
+    // the ends of the carcass wear the same veneer as the fronts
+    for (const dir of [-1, 1]) {
+      const m = mesh(board(0.6, H, D, dir * (W / 2 + 0.3), yc, 0.1), this.kit.material, true, true)
+      m.position.set(dir * (W / 2 + 0.3), yc, 0); this.scene.add(m); this.ends.push({ m, dir })
+    }
 
     // fronts: two doors on hinges, three drawers on runners
     const dw = DOOR
@@ -216,11 +269,11 @@ export class BuildScene {
     const p = this.p
     const ar = this.view.vw / this.view.vh, S = SHEET[this.sheet], pad = this.sheet === 'compact' ? 8 : 20
     // the eye: on site from the left, square on to the sheet through a very long lens, then round the piece as it is made
-    const room = { span: Math.max(300, 318 / ar), fov: 24, x: 0, y: 124, z: 0 }, piece = { span: Math.max(293, 350 / ar), fov: 24, x: 0, y: 120, z: 0 }
+    const room = { span: Math.max(300, 318 / ar), fov: 24, x: 0, y: 124, z: 0 }, piece = { span: Math.max(304, 312 / ar), fov: 27, x: 6, y: 116, z: 0 }
     const sheet = { az: 0, el: 0, span: Math.max(S.t - S.b + pad, (S.r - S.l + pad) / ar), fov: 2.5, x: (S.l + S.r) / 2, y: (S.t + S.b) / 2, z: D / 2 }
     const stops: [number, number, View][] = [
       [0, 0, { az: -0.66, el: 0.2, ...room }], [0, 0.19, { az: -0.5, el: 0.15, ...room }], [0.19, 0.33, sheet],
-      [0.465, 0.69, { az: 0.24, el: 0.15, ...piece }], [0.72, 1, { az: 0.5, el: 0.13, ...piece }],
+      [0.465, 0.69, { az: 0.42, el: 0.2, ...piece }], [0.72, 1, { az: 0.66, el: 0.2, ...piece }],
     ]
     let v = stops[0][2]
     for (const [from, to, next] of stops.slice(1)) {
@@ -235,6 +288,12 @@ export class BuildScene {
     this.px = this.view.vh / v.span
 
     this.site.visible = p < 0.32
+    this.niche.visible = p < 0.4; this.hall.visible = !this.niche.visible             // changed behind the sheet
+    this.plaster.opacity = smooth(0.46, 0.62, p); this.contact.opacity = smooth(0.52, 0.6, p); this.hollow.opacity = smooth(0.6, 0.7, p)
+    for (const { m, dir } of this.ends) {
+      const e = 1 - Math.pow(1 - clamp((p - 0.725) / 0.08), 3)
+      m.visible = p > 0.725; m.position.x = dir * (W / 2 + 0.3 + 34 * (1 - e))
+    }
     const lit = smooth(0.02, 0.07, p); this.laser.opacity = lit * 0.95; this.haze.opacity = lit * 0.09
     this.lineMat.opacity = 0.75 * smooth(0.46, 0.49, p) * (1 - smooth(0.58, 0.7, p))
     this.lines.visible = p > 0.46 && p < 0.7
@@ -253,7 +312,7 @@ export class BuildScene {
       const shut = softClose(clamp((p - t0 - 0.05) / 0.13))
       f.g.visible = p > t0
       if (f.slide) f.g.position.set(f.home[0], f.home[1], f.home[2] + lerp(lerp(120, 44, come), 0, shut))
-      else { f.g.position.set(f.home[0] + f.dir * lerp(24, 0, come), f.home[1], f.home[2] + lerp(40, 0, come)); f.g.rotation.y = f.dir * 1.45 * (1 - shut * 0.985) }
+      else { f.g.position.set(f.home[0] + f.dir * lerp(24, 0, come), f.home[1], f.home[2] + lerp(40, 0, come)); f.g.rotation.y = f.dir * 1.45 * (1 - shut) }
     }
     this.lamp.opacity = smooth(0.94, 0.99, p)
   }

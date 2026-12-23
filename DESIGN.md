@@ -70,6 +70,8 @@ serif without copying it.
   left half done. Measuring is a survey on site (laser level, +1,000 mark, every size taken more than once); drawing is
   a sheet with three aligned views, blackened cuts and a title block the client signs. Figures come from
   `src/cabinet/wardrobe.ts`, the same numbers the 3D piece is built from; `src/cabinet/drafting.ts` inks them.
+  The alcove is only there for the survey. Once made, the piece stands free by a wall, turned to show its side, its depth and
+  its shadow: inside the alcove it reads as a flat picture.
 - Phone: as the first compartment moves up the screen its photo leans in, 1.7 times at most, on the oven cabinet at its
   left. A portrait window wide enough for the big cabinet walks to the same spot.
 - Buttons are flap fronts: the face tips up and the next face is behind it.
