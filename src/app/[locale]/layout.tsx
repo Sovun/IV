@@ -1,12 +1,19 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { NextIntlClientProvider } from 'next-intl'
-import { getMessages, setRequestLocale } from 'next-intl/server'
+import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server'
 import { routing } from '@/i18n/routing'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
+import Motion from '@/motion/Motion'
+import { commissioner } from '../fonts'
 import { SITE_URL } from '@/lib/site'
 import './globals.css'
+
+// Only these reach the browser; the rest of the copy is rendered on the server.
+const CLIENT_MESSAGES = ['nav', 'finish', 'request', 'portfolio'] as const
+
+export const generateStaticParams = () => routing.locales.map(locale => ({ locale }))
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params
@@ -34,8 +41,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     openGraph: {
       title: isUA ? 'Іволга: меблі на замовлення' : 'Ivolga: custom furniture',
       siteName: isUA ? 'Іволга' : 'Ivolga',
-      images: [{ url: '/logo/ivolga-og.jpg', width: 1200, height: 630, alt: isUA ? 'Іволга' : 'Ivolga' }],
-      description: isUA ? 'Майстерність у кожній деталі. Одеса, Україна.' : 'Mastery in Every Detail. Odessa, Ukraine.',
+      images: [{ url: isUA ? '/og-ua.jpg' : '/og-en.jpg', width: 1200, height: 630, alt: isUA ? 'Іволга: меблі під ваш розмір' : 'Ivolga: furniture built to fit you' }],
+      description: isUA ? 'Меблі під ваш розмір. Одеса, з 2003 року.' : 'Furniture built to fit you. Odessa, since 2003.',
       locale: isUA ? 'uk_UA' : 'en_US',
       type: 'website',
     },
@@ -55,11 +62,15 @@ const SERVICES = [
   ['Custom bedroom furniture',   'Спальні на замовлення',        'Спальни на заказ'],
   ['Custom wardrobes',           'Шафи на замовлення',           'Шкафы на заказ'],
   ['Custom wooden stairs',       'Сходи з дерева на замовлення', 'Лестницы из дерева на заказ'],
+  ['Custom study furniture',     'Меблі для кабінету на замовлення', 'Мебель для кабинета на заказ'],
+  ['Custom bathroom furniture and saunas', 'Меблі для ванної та сауни на замовлення', 'Мебель для ванной и сауны на заказ'],
+  ['Custom interior décor',      'Декор інтер’єру на замовлення', 'Декор интерьера на заказ'],
 ]
 
 const schemaOrg = {
   '@context': 'https://schema.org',
   '@type': ['LocalBusiness', 'FurnitureStore'],
+  '@id': `${SITE_URL}/#workshop`,
   name: 'Ivolga',
   alternateName: ['Іволга', 'Иволга', 'Ivolga Custom Furniture', 'Іволга Меблі на замовлення', 'Иволга Мебель на заказ'],
   description: 'Ivolga is a custom furniture workshop in Odessa, Ukraine, with a team of professional craftsmen. It designs and makes furniture to order: kitchens, doors, tables, bedrooms, wardrobes and stairs, plus restaurant décor, from practically any wood, with modern hardware and Italian lacquer and paint finishes. Works with interior designers and architecture studios.',
@@ -114,30 +125,27 @@ export default async function LocaleLayout({
   }
 
   setRequestLocale(locale)
-  const messages = await getMessages({ locale })
+  const all = await getMessages({ locale })
+  const messages = Object.fromEntries(CLIENT_MESSAGES.map(k => [k, all[k]]))
+  const t = await getTranslations({ locale, namespace: 'nav' })
 
   return (
-    <html lang={locale === 'ua' ? 'uk' : 'en'}>
+    // suppressHydrationWarning: the script below and browser extensions touch these two elements first
+    <html lang={locale === 'ua' ? 'uk' : 'en'} className={commissioner.variable} suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500&family=Noto+Serif:ital,wght@0,400;0,700;1,400&family=Manrope:wght@400;500;700&display=swap&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
-          rel="stylesheet"
-        />
+        <script dangerouslySetInnerHTML={{ __html: "matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.add('motion')" }} />
         <link rel="alternate" type="text/markdown" href="/llms.txt" title="llms.txt" />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaOrg) }}
-        />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaOrg) }} />
       </head>
-      {/* suppressHydrationWarning: browser extensions add attributes to <body> before React loads */}
-      <body className="bg-surface text-on-surface font-body antialiased" suppressHydrationWarning>
+      <body suppressHydrationWarning>
+        <a className="skip" href="#main">{t('skip')}</a>
         <NextIntlClientProvider messages={messages}>
           <Header />
-          <main>{children}</main>
-          <Footer />
+          <main id="main" tabIndex={-1}>{children}</main>
+          <Footer locale={locale} />
         </NextIntlClientProvider>
+        <div id="veil" aria-hidden="true" />
+        <Motion />
       </body>
     </html>
   )

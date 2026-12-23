@@ -1,165 +1,138 @@
 {
   "nav": {
-    "home": "Home",
-    "gallery": "Gallery",
-    "master": "About",
-    "contact": "Contact"
-  },
-  "home": {
-    "hero_label": "Est. in the Heart of Odessa",
-    "hero_title_1": "The Art of",
-    "hero_title_2": "Bespoke Living",
-    "hero_description": "Where Italian precision meets the architectural soul of Ukraine. We make more than furniture: pieces that stay in your home for generations.",
-    "hero_cta_primary": "Begin Your Journey",
-    "hero_cta_secondary": "Explore Collection",
-    "philosophy_title": "Heritage in Every Grain",
-    "philosophy_quote": "We do not believe in the temporary. Every piece that leaves our workshop is built to witness a century of family gatherings.",
-    "philosophy_attribution": "The Ivolga workshop",
-    "philosophy_body": "Rooted in the rich artisan traditions of Odessa and inspired by Italian furniture design, our furniture workshop and its team of craftsmen specialise in joinery that defies mass-market standards. We use natural and traditional materials that bring tactile pleasure to everyday use, oils to preserve the living soul of the material, and modern techniques that ensure comfort and durability.",
-    "plan_label": "Everything from one workshop",
-    "plan_title": "One home. One workshop.",
-    "plan_body": "Kitchen, bedroom, doors, stairs: we take on the whole home so every detail shares one character. Move across the plan to see what we make for each room.",
-    "plan_hint": "Tap a room on the plan",
-    "plan_view": "See the work",
-    "plan_all": "View Full Gallery",
-    "plan_works": "{count, plural, one {# piece} other {# pieces}}",
-    "plan_area": "{area} m²",
-    "plan_scale": "Ground floor plan · 1:100",
-    "plan_rooms": {
-      "Kitchens": "Kitchen",
-      "Interior_Decorations": "Living room",
-      "Doors": "Hallway",
-      "Stairs": "Stairs",
-      "Wardrobes_and_Bedroom": "Bedroom",
-      "Bathroom_and_Sauna": "Bath & sauna",
-      "Study": "Study",
-      "Tables": "Dining"
-    },
-    "process": {
-      "label": "How it happens",
-      "title": "Four steps. One team.",
-      "body": "Our team leads every project, from the first visit to installation. The furniture is made by the professional craftsmen of our workshop and fitted by our own installers. No middlemen: the people you talk to are the ones accountable for the result.",
-      "talk_label": "Conversation",
-      "talk_title": "We come, look and listen",
-      "talk_body": "Tell us what the room needs. We visit the space, take measurements and study what is already there: the floors, the walls, the finishes a new piece has to match. By phone, in Telegram or on site in Odessa.",
-      "draw_label": "Drawing",
-      "draw_title": "Every piece drawn to the millimetre",
-      "draw_body": "We draw the piece with its materials, hardware and finishes before any wood is cut. You approve the drawing. If an architect or designer is on your project, we work from their plans alongside them.",
-      "make_label": "Workshop",
-      "make_title": "Made by our team in our Odessa workshop",
-      "make_body": "Oak, walnut, ash, metal, glass. The piece is built by the workshop’s craftsmen and finished with natural oils that keep the wood alive to the touch.",
-      "fit_label": "Installation",
-      "fit_title": "Fitted to your home, not the other way round",
-      "fit_body": "We bring the piece to you and fit it on site, adjusting to walls that are rarely straight and floors that are rarely level. Then it stays with you, built to be passed down.",
-      "cta": "Start with a conversation"
-    },
-    "faq": {
-      "label": "Questions",
-      "title": "Before you call",
-      "items": [
-        {
-          "q": "What does the Ivolga workshop make?",
-          "a": "Custom furniture for homes and restaurants: kitchens, wardrobes and bedrooms, doors, stairs, tables, studies, bathroom and sauna interiors, and interior décor. Every piece is made to measure in our workshop in Odessa, which has been running since 2003."
-        },
-        {
-          "q": "How much does custom furniture cost?",
-          "a": "There is no price list. Every piece is designed for a particular room and project, so the cost depends on its size, the wood, the hardware and the finish. We work out the price once we have seen the space, taken measurements and drawn the piece."
-        },
-        {
-          "q": "What materials do you work with?",
-          "a": "Practically any wood, oak, walnut and ash among them, together with metal and glass. We fit modern hardware and finish the furniture with Italian lacquers and paints or with natural oils."
-        },
-        {
-          "q": "Do you work with designers and architects?",
-          "a": "Yes. We work with interior designers and architecture studios, building from their plans alongside them."
-        },
-        {
-          "q": "How does a project go?",
-          "a": "In four steps. We visit, listen and take measurements. We draw every piece to the millimetre, and you approve the drawing. Our craftsmen make it in the Odessa workshop. Our own installers fit it on site."
-        },
-        {
-          "q": "Where do you work?",
-          "a": "The workshop is in Odessa, and that is where we visit and measure on site. Homeowners, restaurant owners and developers from across Ukraine and abroad order from us too: call or write to discuss a project outside Odessa."
-        }
-      ]
-    }
-  },
-  "portfolio": {
-    "label": "Crafted in Odessa",
-    "title": "The Collection",
-    "pieces": "{count} pieces",
-    "works": "{count} works",
-    "highlights_title": "Selected works",
-    "highlights_note": "{shown} of {total} works: one from each project",
-    "all_title": "The full gallery",
-    "all_body": "{total} works in {count} categories: every project from the wide view down to the details.",
-    "all_cta": "Open the gallery",
-    "outro_title": "Found something of yours?",
-    "outro_cta": "Talk to the workshop",
-    "photo_alt": "{category}: custom furniture by the Ivolga workshop, Odessa. Photo {n} of {total}",
-    "cover_alt": "{category}: custom furniture by the Ivolga workshop, Odessa",
-    "alt_suffix": "Ivolga workshop, Odessa"
+    "home": "Ivolga, home",
+    "menu": "Menu",
+    "close": "Close menu",
+    "works": "Work",
+    "workshop": "Workshop",
+    "contact": "Contact",
+    "language": "UA, перейти на українську",
+    "skip": "Skip to content"
   },
   "categories": {
     "Kitchens": "Kitchens",
-    "Study": "Study",
-    "Wardrobes_and_Bedroom": "Wardrobes & Bedroom",
-    "Bathroom_and_Sauna": "Bathroom & Sauna",
-    "Interior_Decorations": "Interior Decorations",
+    "Study": "Studies",
+    "Wardrobes_and_Bedroom": "Wardrobes and bedrooms",
+    "Bathroom_and_Sauna": "Bathrooms and saunas",
+    "Interior_Decorations": "Décor",
     "Doors": "Doors",
     "Tables": "Tables",
     "Stairs": "Stairs"
   },
-  "about": {
-    "title": "The Ivolga Workshop",
-    "subtitle": "Custom furniture in Odessa since 2003",
-    "lede": "Ivolga began with a single kitchen and became a workshop in Odessa in 2003. Over time, a team of professionals grew around it. The work has stayed the same: furniture that looks just as good twenty years on.",
-    "body": "Ivolga grew out of the 1990s. Ukraine's economy was still finding its feet, and the people who would later found the workshop worked for several companies, gaining the kind of experience that was hard to come by anywhere else. Those years had another side, too: Odessa is a port city, and cheap, poorly made goods poured in through it. That is where the idea for the business came from: make things well, not just make them.\n\nThe first job was a kitchen, designed and built by hand from start to finish. It worked, and the work kept coming. In 2003, the idea became a company: a workshop in Odessa with a simple rule. Take work worth doing, and do it with care.\n\nTwenty-plus years on, Ivolga is a team: the people who run each project from the first conversation to installation, the craftsmen who build the furniture, and our own installers. The approach hasn't changed. Homeowners, restaurant owners and developers across Ukraine and further out come to us when they want something made, not selected.",
-    "timeline_label": "The road",
-    "m1_year": "1990s",
-    "m1_title": "The school of the 1990s",
-    "m2_year": "2003",
-    "m2_title": "A workshop in Odessa",
-    "m3_year": "Today",
-    "m3_title": "Ivolga: a team, the same approach",
-    "fact_since": "the year the workshop was founded",
-    "fact_rooms": "{count, plural, one {room of one home} other {rooms of one home}}",
-    "fact_pieces": "{count, plural, one {piece in the gallery} other {pieces in the gallery}}",
-    "fact_hands": "team, from drawing to fitting",
-    "craft_title": "An Approach Forged in Complexity",
-    "craft_text": "We don't avoid complicated projects. Full apartment interiors, restaurants, spaces with unusual layouts or existing structures that need matching: that's most of what we do.\n\nWe're involved from the first conversation through to installation, working directly with clients. Our team leads the project from start to finish; the workshop's craftsmen build it, each a professional in their part of the work. When architects or designers are involved, we work alongside them. The question we keep coming back to: will this still look good and feel right in ten years? In twenty?\n\nMaterials aren't a constraint here. Oak, walnut, metal, glass, old buildings with unusual finishes that need to be matched exactly. Clients tend to be surprised that the piece feels handmade and also fits with precision. That combination takes effort. We think it's the point.\n\nFurniture that gets passed down.",
-    "craft_quote": "Will this still look good and feel right in ten years? In twenty?",
-    "location": "Odessa, Ukraine"
+  "finish": {
+    "label": "Cabinet finish",
+    "oak": "Oak",
+    "dark": "Dark wood",
+    "green": "Green paint",
+    "white": "White paint"
   },
-  "contact": {
-    "phone_label": "Phone",
-    "email_label": "Email",
-    "telegram_label": "Telegram",
-    "instagram_label": "Instagram",
-    "hours": "Mon–Sat: 9:00–19:00",
-    "location": "Odessa, Ukraine",
-    "desk": {
-      "label": "Direct line",
-      "title": "Talk to the workshop",
-      "body": "Phone, Telegram or email go straight to Igor Vasylkov, the founder of the workshop. No middlemen: you talk to the people accountable for the result.",
-      "now": "Odessa, right now",
-      "open": "Open now",
-      "until": "until {time}",
-      "closed": "Closed now",
-      "opens_today": "opens today at {time}",
-      "opens_tomorrow": "opens tomorrow at {time}",
-      "opens_monday": "opens Monday at {time}",
-      "days": "Mon Tue Wed Thu Fri Sat Sun",
-      "day_off": "closed",
-      "tip_call": "Good time to call",
-      "tip_write": "Best to write for now",
-      "call": "Call",
-      "telegram": "Telegram",
-      "dock_label": "Contact the workshop"
+  "home": {
+    "title_1": "Furniture",
+    "title_2": "built to fit you",
+    "lede": "Custom kitchens, wardrobes, doors and stairs. Odessa, since 2003.",
+    "cta": "Discuss a project",
+    "more": "See the work",
+    "fit": "This cabinet was built to fit your screen:",
+    "room_caption": "Kitchen with an island and wine coolers",
+    "room_link": "All kitchens",
+    "works_title": "Selected work",
+    "works_all": "Gallery",
+    "process_title": "From measuring to fitting",
+    "step_1": "We measure",
+    "step_1_text": "We visit, listen and take the measurements.",
+    "step_2": "We draw",
+    "step_2_text": "Designed around your needs, to the millimetre. You approve the drawing.",
+    "step_3": "We make",
+    "step_3_text": "Oak, walnut, ash, metal and glass, in our own Odessa workshop.",
+    "step_4": "We install",
+    "step_4_text": "Our own fitters fit the piece to your walls.",
+    "workshop_title": "It began with one kitchen",
+    "workshop_text": "It was made by hand, from the design to the assembly. In 2003 the work became a workshop, and today it is a team that takes a project from the first conversation to the fitting.",
+    "workshop_text_2": "We take on a single piece or a whole home, kitchen, bedroom, doors and stairs, so that the wood and the colours go together. We make furniture for restaurants too. You talk to the people responsible for the result, with no one in between.",
+    "workshop_who": "Igor Vasylkov, founder of Ivolga",
+    "workshop_alt": "Igor Vasylkov, founder of the Ivolga workshop",
+    "faq_title": "Before you write"
+  },
+  "sheet": {"name": "Fitted wardrobe", "scale": "1:20", "units": "mm", "made": "Drawn by", "maker": "Ivolga", "client": "Client", "cuts": ["A", "B"]},
+  "captions": {
+    "a": "Curved stairs, oak and brass",
+    "b": "Desk with shelving to the ceiling",
+    "c": "Wall-hung vanity and mirror",
+    "d": "Floor-to-ceiling wardrobe",
+    "e": "Dovetailed drawer",
+    "f": "Full-height doors",
+    "g": "Wine wall for a restaurant",
+    "h": "Round table with a sunburst top"
+  },
+  "faq": [
+    { "q": "What does Ivolga make?", "a": "Custom furniture for homes and restaurants: kitchens, wardrobes and bedrooms, doors, stairs, tables, studies, bathroom furniture, saunas and décor. Every piece is made to measure in our own workshop in Odessa, open since 2003." },
+    { "q": "What does it cost?", "a": "There is no price list: the price depends on size, wood, hardware and finish. We work it out once we have measured the room and drawn the piece." },
+    { "q": "What materials do you work with?", "a": "Practically any wood, oak, walnut and ash among them, plus metal and glass. We fit modern hardware and finish with Italian lacquers and paints or natural oils." },
+    { "q": "Do you work with designers and architects?", "a": "Yes. We make furniture from their plans, together with them." },
+    { "q": "Where do you work?", "a": "The workshop is in Odessa, and here we come to the site and measure. Our clients also include home owners, restaurateurs and developers from across Ukraine and abroad. If you are not in Odessa, call or write to us." }
+  ],
+  "portfolio": {
+    "title": "Work",
+    "all": "All",
+    "sections": "Sections",
+    "count": "{count} photos",
+    "more": "{count} more photos",
+    "zoom": "Enlarge: {what}",
+    "want": "I want one like this",
+    "next": "Next: {name}"
+  },
+  "request": {
+    "title": "What can we make for you?",
+    "item_label": "Piece",
+    "note": "Sizes, timing, wishes",
+    "hello": "Hello!",
+    "wish": "I like this piece: {url}",
+    "wish_remove": "Remove",
+    "want": "I would like to order {item}.",
+    "want_open": "I would like to discuss a project.",
+    "telegram": "Write on Telegram",
+    "email": "Send as an email",
+    "subject": "Custom furniture",
+    "call": "Call",
+    "write": "Telegram",
+    "who": "Igor Vasylkov, founder of the workshop",
+    "place": "Odessa, Ukraine",
+    "hours": "Mon to Sat, 9:00 to 19:00",
+    "open": "Open now, until {time}",
+    "closed_today": "Opens today at {time}",
+    "closed_tomorrow": "Opens tomorrow at {time}",
+    "closed_monday": "Opens on Monday at {time}",
+    "items": {
+      "Kitchens": "a kitchen", "Kitchens_chip": "Kitchen",
+      "Wardrobes_and_Bedroom": "a wardrobe or bedroom furniture", "Wardrobes_and_Bedroom_chip": "Wardrobe or bedroom",
+      "Doors": "doors", "Doors_chip": "Doors",
+      "Stairs": "stairs", "Stairs_chip": "Stairs",
+      "Tables": "a table", "Tables_chip": "Table",
+      "Study": "furniture for a study", "Study_chip": "Study",
+      "Bathroom_and_Sauna": "furniture for a bathroom or sauna", "Bathroom_and_Sauna_chip": "Bathroom or sauna",
+      "Interior_Decorations": "interior décor", "Interior_Decorations_chip": "Décor"
     }
   },
   "footer": {
-    "crafted": "Crafted in Odessa",
-    "copyright": "© {year} Ivolga. All rights reserved."
+    "nav": "Work by section",
+    "copyright": "© {year} Ivolga, Odessa"
+  },
+  "notfound": {
+    "meta_title": "Page not found | Ivolga",
+    "title": "Nothing in here",
+    "text": "This compartment is empty. Have a look at our work.",
+    "link": "See the work"
+  },
+  "section": {
+    "make": "What we make",
+    "cases": "Three projects up close",
+    "wood": "Which wood to choose",
+    "price": "What it costs",
+    "time": "How long it takes",
+    "time_text": "It depends on the size, the materials, the finish and how ready the room is. We will tell you together with the price, once the drawing is done.",
+    "how": "How we work",
+    "how_text": "We come to measure, draw the piece, make it in our own workshop in Odessa and fit it ourselves. You approve the drawing before any work starts.",
+    "how_link": "See it step by step",
+    "faq": "Common questions"
   }
 }
