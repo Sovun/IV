@@ -7,7 +7,7 @@ import {
 } from 'three'
 import type { Front } from '@/lib/sections'
 import { clamp, lerp } from './ease'
-import { board, contactTexture, FinishKit, mesh, photoMaterial, photoTexture, plane } from './kit'
+import { board, contactTexture, FinishKit, framedFront, mesh, photoMaterial, photoTexture, plane } from './kit'
 
 export interface CellSpec { x: number; y: number; w: number; h: number; front: Front; img: HTMLImageElement }
 /** A run is a block of compartments with one top edge; `top` gives it a stone worktop. */
@@ -19,6 +19,10 @@ const GAP = 1.6          // shadow gap around a front
 const OPEN = 1.86        // radians: 107 degrees, the stop of a cabinet hinge
 
 interface Cell { spec: CellSpec; hinges: { group: Group; axis: 'x' | 'y'; dir: number }[]; photo: Mesh; amount: number; cx: number; cy: number; pw: number; ph: number }
+
+/** The width of the frame around a front's panel. */
+const frameOf = ({ w, h, front }: CellSpec, small: boolean) =>
+  clamp(Math.min(front === 'pair' ? w / 2 : w, h) * 0.15, small ? 15 : 22, small ? 24 : 42)
 
 export class HeroScene {
   readonly renderer: WebGLRenderer
@@ -101,7 +105,7 @@ export class HeroScene {
         const t = this.small ? 9 : 16
         add(mesh(board(r.w + (this.small ? 4 : 10), t, d + 16, 0, 0, 1), this.stone, true, true), cx + (this.small ? 0 : -4), Y(r.y) + t / 2 + 1, -d / 2 + 8)
       } else {
-        add(mesh(board(r.w, T, d, cx, 0), this.kit.material, true, true), cx, Y(r.y) - T / 2, -d / 2 - T)
+        add(mesh(board(r.w, T, d, cx, 0, 1.4, true), this.kit.material, true, true), cx, Y(r.y) - T / 2, -d / 2 - T)
       }
       const foot = L.floor - (r.y + r.h)
       if (foot > 2) {
@@ -129,22 +133,22 @@ export class HeroScene {
       const fw = c.w - GAP * 2, fh = c.h - GAP * 2
       const door = (w: number, h: number, ox: number, oy: number, px: number, py: number, axis: 'x' | 'y', dir: number, bar: [number, number, number, number]) => {
         const g = new Group(); g.position.set(px, py, -T); this.root.add(g)
-        add(mesh(board(w, h, T, ox, oy), this.kit.material, true, true), ox - px, oy - py, T / 2, g)
+        add(mesh(framedFront(w, h, T, ox, oy, frame), this.kit.material, true, true), ox - px, oy - py, T / 2, g)
         add(mesh(board(bar[2], bar[3], 9, 0, 0, 1.5), this.steel, true, false), bar[0] - px, bar[1] - py, T + 5, g)
         hinges.push({ group: g, axis, dir })
       }
-      const t = this.small ? 3.5 : 5, inset = this.small ? 9 : 15
+      const t = this.small ? 3.5 : 5, frame = frameOf(c, this.small), inset = frame * 0.4
       const L_ = cx - fw / 2, R = cx + fw / 2, U = cy + fh / 2, B = cy - fh / 2
-      const bh = Math.min(fh * 0.42, 210), bw = Math.min(fw * 0.3, 120)
+      const bh = Math.min(fh * 0.3, 150), bw = Math.min(fw * 0.3, 120)
       switch (c.front) {
         case 'left':  door(fw, fh, cx, cy, L_, cy, 'y', -1, [R - inset, cy, t, bh]); break
         case 'right': door(fw, fh, cx, cy, R, cy, 'y', 1, [L_ + inset, cy, t, bh]); break
-        case 'up':    door(fw, fh, cx, cy, cx, U, 'x', -1, [R - inset - bw / 2, B + inset, bw, t]); break
-        case 'down':  door(fw, fh, cx, cy, cx, B, 'x', 1, [R - inset - bw / 2, U - inset, bw, t]); break
+        case 'up':    door(fw, fh, cx, cy, cx, U, 'x', -1, [cx, B + inset, bw, t]); break
+        case 'down':  door(fw, fh, cx, cy, cx, B, 'x', 1, [cx, U - inset, bw, t]); break
         case 'pair': {
           const w = fw / 2 - GAP / 2
-          door(w, fh, L_ + w / 2, cy, L_, cy, 'y', -1, [cx - inset * 0.8, cy, t, bh])
-          door(w, fh, R - w / 2, cy, R, cy, 'y', 1, [cx + inset * 0.8, cy, t, bh])
+          door(w, fh, L_ + w / 2, cy, L_, cy, 'y', -1, [cx - inset, cy, t, bh])
+          door(w, fh, R - w / 2, cy, R, cy, 'y', 1, [cx + inset, cy, t, bh])
         }
       }
       return { spec: c, hinges, photo, amount: amounts[i] ?? (c.front === 'niche' ? 1 : 0), cx, cy, pw: iw, ph: ih }
@@ -173,6 +177,8 @@ export class HeroScene {
     }
   }
   amount(i: number) { return this.cells[i]?.amount ?? 0 }
+  /** Where the flat of a front's panel begins, in px from the front's edge. */
+  panel(i: number) { return frameOf(this.cells[i].spec, this.small) * 1.6 }
 
   /** Where the visitor stands, in px from the middle of the screen. The front plane never moves. */
   look(x: number, y: number) { this.eye.x = x; this.eye.y = y; this.dirty = true }
@@ -186,7 +192,8 @@ export class HeroScene {
 
   /** Walk into compartment i: 0 in front of the cabinet, 1 its photo fills the window. In a window narrower than the
    *  photo, `aim` says which part of it to walk to, as object-position does: 0 left, 1 right. Returns the DOM
-   *  transform, and k: how much closer the photo stands than the same photo fitted to the window. */
+   *  transform; k, px, py: the size and the shift that lay the same photo, fitted to the window, exactly over this
+   *  one; and end: s on arrival. */
   walkIn(i: number, p: number, aim = 0.5) {
     this.walk = { i, p, aim }
     this.crop(i, p)
@@ -194,18 +201,18 @@ export class HeroScene {
     this.dirty = true
     return this.dom
   }
-  dom = { s: 1, x: 0, y: 0, k: 1 }
+  dom = { s: 1, x: 0, y: 0, k: 1, px: 0, py: 0, end: 1 }
 
   private move() {
     const { L, camera, D } = this
     const c = this.cells[this.walk.i]
     if (!L) return
-    let s = 1, x = 0, y = 0
+    let s = 1, x = 0, y = 0, end = 1
     if (c && this.walk.p > 0) {
       const near = Math.min((c.pw * D) / L.width, (c.ph * D) / L.height) * 0.96   // distance at which the photo covers the window
-      const sEnd = D / (near - this.depth + 2)
-      s = Math.pow(sEnd, this.walk.p)
-      const f = (1 - 1 / s) / (1 - 1 / sEnd)
+      end = D / (near - this.depth + 2)
+      s = Math.pow(end, this.walk.p)
+      const f = (1 - 1 / s) / (1 - 1 / end)
       x = c.cx * f; y = c.cy * f
     }
     const k = 1 - this.walk.p
@@ -216,7 +223,15 @@ export class HeroScene {
     const m = camera.projectionMatrix.elements
     m[8] = (-m[0] * ex) / z; m[9] = (-m[5] * ey) / z
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
-    this.dom = { s, x, y, k: this.dom.k }
+    this.dom = { s, x, y, k: 1, px: 0, py: 0, end }
+    if (c && this.walk.p > 0) {
+      const u = (c.photo.material as ShaderMaterial).uniforms, q = D / (z + this.depth - 2)
+      const ar = c.spec.img.naturalWidth / c.spec.img.naturalHeight || 1.5, fit = Math.max(L.width, L.height * ar)
+      const w = (c.pw * q) / u.uCrop.value.x                                       // the whole photo's width on the screen
+      this.dom.k = w / fit
+      this.dom.px = (c.cx - x) * q + ((this.walk.aim - 0.5) * (1 - L.width / fit) - u.uPan.value.x) * w
+      this.dom.py = (y - c.cy) * q
+    }
   }
 
   // Cover-fit the photo to its compartment, easing to the crop a full-window photo would have.
@@ -234,7 +249,6 @@ export class HeroScene {
       const end = [full[0] / seen[0], full[1] / seen[1]], k = Math.max(1, ...end)   // never past the edge of the photo
       ;(u.uCrop.value as Vector2).set(lerp(a[0], end[0] / k, p), lerp(a[1], end[1] / k, p))
       ;(u.uPan.value as Vector2).set((this.walk.aim - 0.5) * (1 - full[0]) * p, 0)
-      this.dom.k = k
     } else {
       const { zoom, x, y } = this.near.i === i ? this.near : { zoom: 1, x: 0.5, y: 0.5 }, w = a[0] / zoom, h = a[1] / zoom, k = Math.min(1, (zoom - 1) / 0.4)
       ;(u.uCrop.value as Vector2).set(w, h)

@@ -25,7 +25,7 @@ visual language with version 2 (the drawing set).
 Idea:        Ivolga's site is a cabinet built to fit your screen; every door has work behind it.
 Metaphor:    built-in furniture: carcass, fronts, hinges, veneer that runs on from door to door.
 Signature:   the hero cabinet (src/cabinet/hero-scene.ts). It is laid out from the live window,
-             its fronts are veneer photographed from the workshop's own pieces, its doors open on
+             its fronts are framed oak with a raised panel and a dark glaze in the profile, its doors open on
              arrival to show the work, and scrolling walks you through the kitchen's niche into the kitchen.
 Emotion:     "someone made this for me, and it fits."
 Motion verb: swing open, soft-close. Quick to start, slow over the last few degrees.
@@ -41,7 +41,7 @@ Screenshot:  the cabinet filling the window, six compartments open and lit, two 
 | muted | `#585D56` | 6.2:1 on plaster |
 | green | `#1D4A3D` | the glazed tile behind the vanity (Bathroom_and_Sauna/DSC_5389), the lacquered kitchen |
 | oriole | `#FFD000` | the bird in the logo: "open now", focus on dark, text selection. Never text on plaster |
-| wood | textures | `public/wood/honey.webp` from DSC_5353, `public/wood/dark.webp` from DSC_5339, rectified and light-corrected from the originals |
+| wood | textures | `public/wood/oak.webp` drawn by `scripts/oak.mjs`; `public/wood/dark.webp` from DSC_5339, rectified and light-corrected from the original |
 
 Colour comes from the furniture. The interface itself is plaster, ink and one green.
 
@@ -85,19 +85,22 @@ HERO  wall + cabinet, 200svh sticky      KITCHEN  full-bleed photo you walked in
 h1, one line, two actions    | tall run  WORKS    photos hung at uneven heights, 8 pieces
 low run with a stone worktop | 5 fronts  PROCESS  sticky: a wardrobe is surveyed, drawn up, made, hung
                                          WORKSHOP portrait, one sentence, four facts
-                                         QUESTIONS four, the price one open
+                                         QUESTIONS five, the first one open
                                          REQUEST  green room: pick a piece, the first line
                                                   writes itself, add a note, send it to Telegram or by mail
 ```
 
-`/portfolio` lists every photo by section; `/portfolio/<section>` is one section. Both lead to the same
+`/portfolio` lists every photo by section; `/portfolio/<section>` is one section: photos first, then what we
+make, three projects, wood, price, time and questions. Both lead to the same
 request form with the section already chosen. In the photo viewer "I want one like this" takes the photo to
 the form, and its link goes into the message. The 404 is an empty compartment.
 
 ## Decisions and assumptions
 
-- Finishes are named by tone ("світле дерево", "темне дерево"), not by species: the photos do not say
-  which veneer it is.
+- The photographed finish is named by tone ("темне дерево"), not by species: the photo does not say which
+  veneer it is. The oak is drawn, so it can be called oak.
+- `src/lib/sectionText.ts` holds the section pages' texts. Only known facts and what the photos show go in:
+  prices, lead times and species that Igor has not confirmed stay out.
 - Exact duplicate photos are shown once. Nothing was deleted; the strongest photos come first and the
   rest open with one button.
 - On large screens the header always stays, and past the first screen its contact link becomes a button; on phones a call and

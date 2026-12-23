@@ -21,7 +21,7 @@
   },
   "finish": {
     "label": "Cabinet finish",
-    "honey": "Light wood",
+    "oak": "Oak",
     "dark": "Dark wood",
     "green": "Green paint",
     "white": "White paint"
@@ -29,7 +29,7 @@
   "home": {
     "title_1": "Furniture",
     "title_2": "built to fit you",
-    "lede": "Design, making and fitting. Odessa, since 2003.",
+    "lede": "Custom kitchens, wardrobes, doors and stairs. Odessa, since 2003.",
     "cta": "Discuss a project",
     "more": "See the work",
     "fit": "This cabinet was built to fit your screen:",
@@ -48,6 +48,7 @@
     "step_4_text": "Our own fitters fit the piece to your walls.",
     "workshop_title": "It began with one kitchen",
     "workshop_text": "It was made by hand, from the design to the assembly. In 2003 the work became a workshop, and today it is a team that takes a project from the first conversation to the fitting.",
+    "workshop_text_2": "We take on a single piece or a whole home, kitchen, bedroom, doors and stairs, so that the wood and the colours go together. We make furniture for restaurants too. You talk to the people responsible for the result, with no one in between.",
     "workshop_who": "Igor Vasylkov, founder of Ivolga",
     "workshop_alt": "Igor Vasylkov, founder of the Ivolga workshop",
     "faq_title": "Before you write"
@@ -64,10 +65,11 @@
     "h": "Round table with a sunburst top"
   },
   "faq": [
+    { "q": "What does Ivolga make?", "a": "Custom furniture for homes and restaurants: kitchens, wardrobes and bedrooms, doors, stairs, tables, studies, bathroom furniture, saunas and décor. Every piece is made to measure in our own workshop in Odessa, open since 2003." },
     { "q": "What does it cost?", "a": "There is no price list: the price depends on size, wood, hardware and finish. We work it out once we have measured the room and drawn the piece." },
-    { "q": "What materials do you work with?", "a": "Practically any wood, oak, walnut and ash among them, plus metal and glass. We finish with Italian lacquers and paints or natural oils." },
+    { "q": "What materials do you work with?", "a": "Practically any wood, oak, walnut and ash among them, plus metal and glass. We fit modern hardware and finish with Italian lacquers and paints or natural oils." },
     { "q": "Do you work with designers and architects?", "a": "Yes. We make furniture from their plans, together with them." },
-    { "q": "What if I am not in Odessa?", "a": "Write to us. Our clients include home owners, restaurateurs and developers from across Ukraine and abroad." }
+    { "q": "Where do you work?", "a": "The workshop is in Odessa, and here we come to the site and measure. Our clients also include home owners, restaurateurs and developers from across Ukraine and abroad. If you are not in Odessa, call or write to us." }
   ],
   "portfolio": {
     "title": "Work",
@@ -120,5 +122,17 @@
     "title": "Nothing in here",
     "text": "This compartment is empty. Have a look at our work.",
     "link": "See the work"
+  },
+  "section": {
+    "make": "What we make",
+    "cases": "Three projects up close",
+    "wood": "Which wood to choose",
+    "price": "What it costs",
+    "time": "How long it takes",
+    "time_text": "It depends on the size, the materials, the finish and how ready the room is. We will tell you together with the price, once the drawing is done.",
+    "how": "How we work",
+    "how_text": "We come to measure, draw the piece, make it in our own workshop in Odessa and fit it ourselves. You approve the drawing before any work starts.",
+    "how_link": "See it step by step",
+    "faq": "Common questions"
   }
 }

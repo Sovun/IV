@@ -62,11 +62,15 @@ const SERVICES = [
   ['Custom bedroom furniture',   'Спальні на замовлення',        'Спальни на заказ'],
   ['Custom wardrobes',           'Шафи на замовлення',           'Шкафы на заказ'],
   ['Custom wooden stairs',       'Сходи з дерева на замовлення', 'Лестницы из дерева на заказ'],
+  ['Custom study furniture',     'Меблі для кабінету на замовлення', 'Мебель для кабинета на заказ'],
+  ['Custom bathroom furniture and saunas', 'Меблі для ванної та сауни на замовлення', 'Мебель для ванной и сауны на заказ'],
+  ['Custom interior décor',      'Декор інтер’єру на замовлення', 'Декор интерьера на заказ'],
 ]
 
 const schemaOrg = {
   '@context': 'https://schema.org',
   '@type': ['LocalBusiness', 'FurnitureStore'],
+  '@id': `${SITE_URL}/#workshop`,
   name: 'Ivolga',
   alternateName: ['Іволга', 'Иволга', 'Ivolga Custom Furniture', 'Іволга Меблі на замовлення', 'Иволга Мебель на заказ'],
   description: 'Ivolga is a custom furniture workshop in Odessa, Ukraine, with a team of professional craftsmen. It designs and makes furniture to order: kitchens, doors, tables, bedrooms, wardrobes and stairs, plus restaurant décor, from practically any wood, with modern hardware and Italian lacquer and paint finishes. Works with interior designers and architecture studios.',

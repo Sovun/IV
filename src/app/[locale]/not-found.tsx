@@ -6,7 +6,7 @@ export default async function NotFound() {
   return (
     <section className="empty">
       <title>{t('meta_title')}</title>
-      <link rel="preload" as="image" href="/wood/honey.webp" media="(prefers-reduced-motion: no-preference)" />
+      <link rel="preload" as="image" href="/wood/oak.webp" media="(prefers-reduced-motion: no-preference)" />
       <div className="empty__box" aria-hidden="true"><div className="empty__door" /></div>
       <div className="empty__text">
         <h1>{t('title')}</h1>

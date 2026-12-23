@@ -10,7 +10,7 @@ export const motionOn = () => !matchMedia('(prefers-reduced-motion: reduce)').ma
 
 let lenis: Lenis | null = null
 export function scrollToTarget(target: string | number, instant = false) {
-  if (lenis) { lenis.scrollTo(target, { immediate: instant, force: true, duration: 1.3 }); return }
+  if (lenis) { lenis.resize(); lenis.scrollTo(target, { immediate: instant, force: true, duration: 1.3 }); return }        // resize: a new page may be taller than the last one
   if (typeof target === 'number') scrollTo({ top: target, behavior: 'instant' })
   else document.querySelector(target)?.scrollIntoView({ behavior: instant || !motionOn() ? 'instant' : 'smooth' })
 }

@@ -111,6 +111,7 @@ export default function Hero({ items, title, lede, cta, ctaHref, more, fit, room
         sc.build(measure())
         cells.forEach((c, i) => {
           const e = sc.inset(i), f = items[i].section.front
+          c.style.setProperty('--panel', `${sc.panel(i)}px`)
           c.style.setProperty('--in-x', `${f === 'right' ? -e.right : e.left}px`)
           c.style.setProperty('--in-y', `${f === 'up' && wide ? e.top : -e.bottom}px`)
         })
@@ -188,16 +189,18 @@ export default function Hero({ items, title, lede, cta, ctaHref, more, fit, room
       const aim = () => (innerWidth < innerHeight ? OVEN.aim : 0.5)       // matches .hero__room img in globals.css
       if (wide) {
         const st = ScrollTrigger.create({
-          trigger: el, start: 'top top', end: 'bottom bottom', scrub: true,
+          trigger: el, start: 'top top', end: 'bottom top', scrub: true,
           onUpdate: ({ progress }) => {
-            walked = smoothWalk(progress)
-            place(kitchen, walked, aim())
-            const settle = 1 - Math.pow(1 - clamp((progress - 0.8) / 0.2), 2)
-            roomEl.style.opacity = String(smooth(0.8, 0.86, progress))
-            photo.style.scale = String(1 + (sc.dom.k - 1) * (1 - settle))
-            roomEl.classList.toggle('is-there', progress > 0.84)
-            roomEl.inert = progress <= 0.84
-            wall.inert = progress > 0.4
+            const u = (progress * el.offsetHeight) / (el.offsetHeight - ref.h)       // 1 where the stage lets go of the window
+            const far = walkAt(u), p = Math.min(1, far)
+            if (p !== walked) { walked = p; place(kitchen, p, aim()) }
+            // the page's own photo takes over at the size the scene has reached, and only ever comes closer
+            roomEl.style.opacity = String(smooth(THERE - 0.03, THERE, u))
+            photo.style.scale = String(sc.dom.k * Math.pow(sc.dom.end, far - p))
+            photo.style.translate = `${sc.dom.px}px ${sc.dom.py}px`
+            roomEl.classList.toggle('is-there', u > THERE)
+            roomEl.inert = u <= THERE
+            wall.inert = u > 0.4
           },
         })
         undo.push(() => st.kill())
@@ -248,7 +251,7 @@ export default function Hero({ items, title, lede, cta, ctaHref, more, fit, room
     start()
     return () => {
       dead = true; mq.removeEventListener('change', swap); undo.forEach(f => f()); scene?.dispose()
-      el.classList.remove('is-gl'); wall.style.cssText = ''; wall.inert = false; roomEl.style.opacity = ''; photo.style.scale = ''; roomEl.classList.remove('is-there')
+      el.classList.remove('is-gl'); wall.style.cssText = ''; wall.inert = false; roomEl.style.opacity = ''; photo.style.scale = photo.style.translate = ''; roomEl.classList.remove('is-there')
     }
     // the scene is built once per visit of the page, and again for the other layout
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -296,8 +299,11 @@ export default function Hero({ items, title, lede, cta, ctaHref, more, fit, room
   )
 }
 
-// hold for a moment, walk, arrive a little before the end so the room can be looked at
-function smoothWalk(p: number) {
-  const t = clamp((p - 0.03) / 0.8)
-  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
+// The walk at `u`, the scroll counted in pinned lengths; 1 is the photo filling the window. It arrives with a little
+// speed left, which dies out while the page is already moving on: no stop, and no step back.
+const START = 0.03, THERE = 0.86, SPEED = 0.25, BEYOND = 0.045
+function walkAt(u: number) {
+  const t = clamp((u - START) / (THERE - START))
+  if (t < 1) return (SPEED - 2) * t ** 3 + (3 - SPEED) * t * t
+  return 1 + BEYOND * (1 - Math.exp((-SPEED * (u - THERE)) / ((THERE - START) * BEYOND)))
 }

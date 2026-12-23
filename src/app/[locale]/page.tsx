@@ -7,6 +7,7 @@ import Works from '@/components/Works'
 import Process from '@/components/Process'
 import Request from '@/components/Request'
 import CallBar from '@/components/CallBar'
+import Faq, { type Question } from '@/components/Faq'
 
 // What each lead photo shows, taken from the gallery descriptions.
 const LEAD_ALT: Record<string, string> = {
@@ -21,13 +22,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const t = await getTranslations({ locale })
   const n = locale === 'ua' ? 1 : 0
   const sections = allSections()
-  const faq = t.raw('faq') as { q: string; a: string }[]
   const alt = (slug: string) => PHOTO_ALTS[LEAD_ALT[slug]][n]
-
-  const faqSchema = {
-    '@context': 'https://schema.org', '@type': 'FAQPage',
-    mainEntity: faq.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
-  }
 
   return (
     <>
@@ -66,21 +61,14 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         <div className="workshop__text">
           <h2>{t('home.workshop_title')}</h2>
           <p>{t('home.workshop_text')}</p>
+          <p>{t('home.workshop_text_2')}</p>
           <h3>{t('home.faq_title')}</h3>
-          <div className="faq">
-            {faq.map((f, i) => (
-              <details key={f.q} name="faq" open={i === 0}>
-                <summary>{f.q}</summary>
-                <p>{f.a}</p>
-              </details>
-            ))}
-          </div>
+          <Faq items={t.raw('faq') as Question[]} />
         </div>
       </section>
 
       <Request />
       <CallBar />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema).replace(/</g, '\\u003c') }} />
     </>
   )
 }
