@@ -63,9 +63,14 @@ serif without copying it.
 ## Motion
 
 - Fronts: open 0.95 s `power3.inOut`, close with `softClose` (src/cabinet/ease.ts).
+- The hero cabinet is made all the way round: fronts have framed backs, sit on cup hinges with arms that follow the door,
+  flaps hang on two telescopic stays and stop level, handles stand on posts, edges are veneered, insides are pale wood.
+  Nothing in it may pass through anything else, and an open door may not cover the finish samples.
 - Opening doors belong to the hero cabinet. Selected works are plain photos: nothing covers them while you scroll, and on
-  hover the photo comes forward a little.
-- Gallery: plain photos, nothing in the way. "More" is a closed front in the last place.
+  hover the photo comes forward a little. Three of them have a close-up of the same piece laid over a corner; it slides
+  out once, as a drawer does, and stays out.
+- Gallery: plain photos, nothing in the way. "More" is a closed front in the last place; it opens the next lot (18 in the
+  gallery, 9 in most sections) and says how many are shown.
 - Process: scrolling only picks the step. The step plays to its end by itself in about a second, so the drawing is never
   left half done. Measuring is a survey on site (laser level, +1,000 mark, every size taken more than once); drawing is
   a sheet with three aligned views, blackened cuts and a title block the client signs. Figures come from

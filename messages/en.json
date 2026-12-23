@@ -64,6 +64,11 @@
     "g": "Wine wall for a restaurant",
     "h": "Round table with a sunburst top"
   },
+  "notes": {
+    "a": "The handrail curls into a volute",
+    "d": "Two handles meet where the doors do",
+    "g": "Panelling and cornice in the same room"
+  },
   "faq": [
     { "q": "What does Ivolga make?", "a": "Custom furniture for homes and restaurants: kitchens, wardrobes and bedrooms, doors, stairs, tables, studies, bathroom furniture, saunas and décor. Every piece is made to measure in our own workshop in Odessa, open since 2003." },
     { "q": "What does it cost?", "a": "There is no price list: the price depends on size, wood, hardware and finish. We work it out once we have measured the room and drawn the piece." },
@@ -77,6 +82,7 @@
     "sections": "Sections",
     "count": "{count} photos",
     "more": "{count} more photos",
+    "shown": "{shown} of {total} shown",
     "zoom": "Enlarge: {what}",
     "want": "I want one like this",
     "next": "Next: {name}"

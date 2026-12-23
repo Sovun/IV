@@ -54,14 +54,16 @@ export function sectionPhotos(section: Section): Photo[] {
 
 export const allSections = () => SECTIONS.map(section => ({ section, photos: sectionPhotos(section) }))
 
-// Selected works on the home page: one photo per project. `area` places it on the wall (globals.css).
-export const SELECTED: { src: string; area: string }[] = [
-  { src: '/gallery/Stairs/cover_CliKT2fIYl1.jpg',               area: 'a' },
+// Selected works on the home page: one photo per project. `area` places it on the wall (globals.css); `detail` is a
+// close-up of the same piece from the same section, `at` the part of it to show,
+// `zoom` how much closer to come to it.
+export const SELECTED: { src: string; area: string; detail?: { src: string; at: string; zoom?: number } }[] = [
+  { src: '/gallery/Stairs/cover_CliKT2fIYl1.jpg',               area: 'a', detail: { src: '/gallery/Stairs/ig_ClYylT2oa5t.jpg', at: '52% 50%' } },
   { src: '/gallery/Interior_Decorations/DSC_5346.JPG',          area: 'b' },
   { src: '/gallery/Bathroom_and_Sauna/DSC_5389.JPG',            area: 'c' },
-  { src: '/gallery/Wardrobes_and_Bedroom/DSC_5338.JPG',         area: 'd' },
+  { src: '/gallery/Wardrobes_and_Bedroom/DSC_5338.JPG',         area: 'd', detail: { src: '/gallery/Wardrobes_and_Bedroom/DSC_5340.JPG', at: '50% 100%' } },
   { src: '/gallery/Kitchens/DSC_5412.JPG',                      area: 'e' },
-  { src: '/gallery/Interior_Decorations/ig_DN21AlZUIx2.jpg',    area: 'g' },
+  { src: '/gallery/Interior_Decorations/ig_DN21AlZUIx2.jpg',    area: 'g', detail: { src: '/gallery/Interior_Decorations/ig_DKHprONoU0D.jpg', at: '18% 61%', zoom: 2.2 } },
   { src: '/gallery/Tables/cover_Cuvqd9qo_hh.jpg',               area: 'h' },
   { src: '/gallery/Doors/DSC_5370.JPG',                         area: 'f' },
 ]

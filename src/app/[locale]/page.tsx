@@ -43,9 +43,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         </header>
         <Works
           want={t('portfolio.want')}
-          works={SELECTED.map(({ src, area }) => {
+          works={SELECTED.map(({ src, area, detail }) => {
             const p = photo(src)
-            return { photo: p, area, caption: t(`captions.${area}`), all: sections.find(s => s.section.key === p.category)!.photos }
+            return { photo: p, area, caption: t(`captions.${area}`), all: sections.find(s => s.section.key === p.category)!.photos, detail: detail && { ...detail, photo: photo(detail.src), note: t(`notes.${area}`) } }
           })}
         />
       </section>

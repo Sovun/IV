@@ -5,6 +5,7 @@ import {
   RGBAFormat, ShaderMaterial, SRGBColorSpace, Texture, TextureLoader, Vector2, type WebGLRenderer,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FINISHES, type FinishId } from '@/lib/finish'
 
 const white = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat)
@@ -49,7 +50,7 @@ export class FinishKit {
     }
   }
 
-  private texture(id: FinishId): Promise<Texture> {
+  texture(id: FinishId): Promise<Texture> {
     const { map } = FINISHES[id]
     if (!map) return Promise.resolve(white)
     let p = this.cache.get(id)
@@ -106,18 +107,20 @@ export function board(w: number, h: number, t: number, ox: number, oy: number, r
   return g
 }
 
-/** A framed front: mitred rails and stiles, a moulding, and a raised panel in the groove. Same uv as a board; aFace
- *  carries the glaze, the kind of piece (1 panel, 2 stile, 3 rail) and its middle, across the grain and along it. */
-export function framedFront(w: number, h: number, t: number, ox: number, oy: number, frame: number): BufferGeometry {
+/** A framed front: mitred rails and stiles, a moulding, and a raised panel in the groove; on the back the same frame with
+ *  a flat panel let into it, which on a flap has its grain `lying`. Same uv as a board; aFace carries the glaze, the kind
+ *  of piece (1 panel, 2 stile, 3 rail) and its middle, across the grain and along it. */
+export function framedFront(w: number, h: number, t: number, ox: number, oy: number, frame: number, lying = false): BufferGeometry {
   const u = Math.max(0.7, frame / 40), F = frame, P = frame * 1.55
   // from the outer edge inwards: inset, height over the face, glaze
   const profile = [
-    [0, -t, 0], [0, -1.2, 0.2], [1.2, 0, 0.4], [3.6, 0, 0],
+    [0, 1.2 - t, 0], [0, -1.2, 0.2], [1.2, 0, 0.4], [3.6, 0, 0],
     [F - 10.4 * u, 0, 0], [F - 9.4 * u, -0.1, 0.9], [F - 8.6 * u, -1.6 * u, 1], [F - 7.8 * u, -0.9 * u, 0.7],
     [F - 6.6 * u, -0.6 * u, 0], [F - 4.6 * u, -1.2 * u, 0], [F - 3 * u, -2.5 * u, 0.15], [F - 2.1 * u, -4.2 * u, 0.8], [F - 1.6 * u, -5.4 * u, 1],
     [F, -5.4 * u, 1], [F + 1.4 * u, -5.1 * u, 0.4], [F + 3.4 * u, -4.6 * u, 0],
     [P - 1.8 * u, -1.7 * u, 0], [P - 0.8 * u, -1.5 * u, 0.85], [P, -0.4 * u, 1], [P + 1.2 * u, -0.2 * u, 0.45], [P + 2.8 * u, -0.2 * u, 0],
   ]
+  const back = [[0, 1.2, 0.2], [1.2, 0, 0.4], [3.6, 0, 0], [F - 1.8 * u, 0, 0], [F - 0.8 * u, 0.4 * u, 0.8], [F, 3.4 * u, 1], [F + 1.6 * u, 3.6 * u, 0.6], [F + 6 * u, 3.6 * u, 0]]
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], face: number[] = [], index: number[] = []
   const quad = (pts: number[][], n: number[], glaze: number[], kind: number, mid: number, along: number) => {
     const at = pos.length / 3
@@ -130,22 +133,77 @@ export function framedFront(w: number, h: number, t: number, ox: number, oy: num
   const ring = (d: number, z: number) => [[-w / 2 + d, -h / 2 + d, z], [w / 2 - d, -h / 2 + d, z], [w / 2 - d, h / 2 - d, z], [-w / 2 + d, h / 2 - d, z]]
   const inward = [[0, 1], [-1, 0], [0, -1], [1, 0]], top = t / 2
   const mids = [oy - h / 2 + F / 2, ox + w / 2 - F / 2, oy + h / 2 - F / 2, ox - w / 2 + F / 2]
-  for (let i = 1; i < profile.length; i++) {
-    const [d0, z0, g0] = profile[i - 1], [d1, z1, g1] = profile[i]
-    const a = ring(d0, top + z0), b = ring(d1, top + z1), len = Math.hypot(d1 - d0, z1 - z0), panel = d0 >= F
-    inward.forEach(([x, y], k) => {
-      const m = (k + 1) % 4, n = -(z1 - z0) / len
-      quad([a[k], a[m], b[m], b[k]], [x * n, y * n, (d1 - d0) / len], [g0, g0, g1, g1], panel ? 1 : k % 2 ? 2 : 3, panel ? ox : mids[k], panel || k % 2 ? oy : ox)
-    })
+  const face4 = (side: 1 | -1, line: number[][], kind: [panel: number, mid: number, along: number]) => {
+    for (let i = 1; i < line.length; i++) {
+      const [d0, z0, g0] = line[i - 1], [d1, z1, g1] = line[i]
+      const a = ring(d0, side * top + z0), b = ring(d1, side * top + z1), len = Math.hypot(d1 - d0, z1 - z0), panel = d0 >= F
+      inward.forEach(([x, y], k) => {
+        const m = (k + 1) % 4, n = (-side * (z1 - z0)) / len, pts = [a[k], a[m], b[m], b[k]], dark = [g0, g0, g1, g1]
+        if (side < 0) { pts.reverse(); dark.reverse() }
+        const [what, mid, along] = panel ? kind : [k % 2 ? 2 : 3, mids[k], k % 2 ? oy : ox]
+        quad(pts, [x * n, y * n, (side * (d1 - d0)) / len], dark, what, mid, along)
+      })
+    }
+    const [d, z] = line[line.length - 1], flat = ring(d, side * top + z)
+    quad(side < 0 ? flat.reverse() : flat, [0, 0, side], [0, 0, 0, 0], ...kind)
   }
-  const [d, z] = profile[profile.length - 1]
-  quad(ring(d, top + z), [0, 0, 1], [0, 0, 0, 0], 1, ox, oy)
-  quad(ring(0, -top).reverse(), [0, 0, -1], [0, 0, 0, 0], 1, ox, oy)
+  face4(1, profile, [1, ox, oy])
+  face4(-1, back, lying ? [3, oy, ox] : [1, ox, oy])
   const g = new BufferGeometry()
   g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new Float32BufferAttribute(nor, 3))
   g.setAttribute('uv', new Float32BufferAttribute(uv, 2)); g.setAttribute('aFace', new Float32BufferAttribute(face, 4))
   g.setIndex(index)
   return g
+}
+
+/** Several parts of one metal fitting as one piece. */
+export function fuse(parts: BufferGeometry[]): BufferGeometry {
+  const plain = parts.map(p => { const g = p.index ? p.toNonIndexed() : p; g.deleteAttribute('aFace'); return g })
+  const one = mergeGeometries(plain)
+  parts.forEach(p => p.dispose())
+  return one
+}
+/** A bar handle on two posts, standing on the plane z = 0. `t` is the thickness, `off` the air behind the bar. */
+export function grip(len: number, upright: boolean, t: number, off: number): BufferGeometry {
+  const part = (along: number, d: number, at: number, z: number) =>
+    board(upright ? t : along, upright ? along : t, d, 0, 0, t * 0.2).translate(upright ? 0 : at, upright ? at : 0, z)
+  const e = len / 2 - Math.min(len * 0.12, 14)
+  return fuse([part(len, t, 0, off + t / 2), part(t, off + 1, e, off / 2), part(t, off + 1, -e, off / 2)])
+}
+
+/** The inside of a compartment: pale wood with its own quiet grain, darker the deeper it goes. */
+export function innerMaterial(depth: { value: number }) {
+  const m = new MeshStandardMaterial({ color: '#dcc8ab', roughness: 0.8 })
+  const grain = { value: white as Texture }
+  m.defines = { ...m.defines, USE_UV: '' }
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { tGrain: grain, uDepth: depth })
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aFace; varying vec2 vIn;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIn = vec2(aFace.y, position.z);')
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <uv_pars_fragment>', '#include <uv_pars_fragment>\nuniform sampler2D tGrain; uniform float uDepth; varying vec2 vIn;')
+      .replace('#include <map_fragment>', `
+        float line = dot(texture2D(tGrain, (vIn.x > 2.5 ? vUv.yx : vUv) / vec2(520.0, 900.0)).rgb, vec3(0.333));
+        float deep = smoothstep(0.5, -0.5, vIn.y / uDepth);
+        diffuseColor.rgb *= mix(1.0, line / 0.3, 0.3) * mix(1.04, 0.7, deep * deep);`)
+  }
+  return { material: m, grain }
+}
+
+/** Quartz with fine grit, like the worktops in the photos. */
+export function stoneTexture() {
+  const n = 256, c = document.createElement('canvas'); c.width = c.height = n
+  const g = c.getContext('2d')!
+  g.fillStyle = '#eeece6'; g.fillRect(0, 0, n, n)
+  let r = 7
+  const rand = () => { r = (r + 0x6d2b79f5) | 0; let t = Math.imul(r ^ (r >>> 15), 1 | r); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }       // the same stone on every visit
+  for (let i = 0; i < 1300; i++) {
+    const v = rand(); g.fillStyle = v < 0.45 ? 'rgb(140 136 126 / 0.42)' : v < 0.8 ? 'rgb(255 255 252 / 0.9)' : 'rgb(128 104 78 / 0.36)'
+    g.beginPath(); g.ellipse(rand() * n, rand() * n, 0.4 + rand() * 1.1, 0.4 + rand() * 0.7, rand() * 3, 0, 7); g.fill()
+  }
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = MirroredRepeatWrapping; t.repeat.set(1 / 150, 1 / 150); t.anisotropy = 4
+  return t
 }
 
 export function photoTexture(img: HTMLImageElement): Texture {
@@ -163,16 +221,16 @@ export function photoMaterial(map: Texture) {
   return new ShaderMaterial({
     uniforms: {
       map: { value: map }, uCrop: { value: new Vector2(1, 1) }, uPan: { value: new Vector2(0, 0) }, uSize: { value: new Vector2(1, 1) },
-      uLit: { value: 0 }, uShade: { value: 1 }, uTop: { value: 0 },     // uTop: the label sits at the top
+      uLit: { value: 0 }, uShade: { value: 1 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      uniform sampler2D map; uniform vec2 uCrop, uPan, uSize; uniform float uLit, uShade, uTop; varying vec2 vUv;
+      uniform sampler2D map; uniform vec2 uCrop, uPan, uSize; uniform float uLit, uShade; varying vec2 vUv;
       void main() {
         vec3 c = texture2D(map, (vUv - 0.5) * uCrop + 0.5 + uPan).rgb;
         vec2 e = min(vUv, 1.0 - vUv) * uSize;
         float ao = mix(1.0, 0.55 + 0.45 * smoothstep(0.0, 34.0, min(e.x, (1.0 - vUv.y) * uSize.y)), uShade);
-        float foot = mix(1.0, 0.38 + 0.62 * smoothstep(0.0, 92.0, mix(vUv.y, 1.0 - vUv.y, uTop) * uSize.y), uShade);
+        float foot = mix(1.0, 0.38 + 0.62 * smoothstep(0.0, 118.0, vUv.y * uSize.y), uShade);
         gl_FragColor = vec4(c * ao * foot * mix(0.10, 1.0, uLit), 1.0);
         #include <colorspace_fragment>
       }`,
