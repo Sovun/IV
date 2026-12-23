@@ -4,14 +4,14 @@
 // The survey and the sheet are inked by drafting.ts over this scene, through the same camera.
 // Units are centimetres.
 import {
-  AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, EdgesGeometry, Group,
-  LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Scene,
+  AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, EdgesGeometry, ExtrudeGeometry, FrontSide, Group,
+  LatheGeometry, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PCFShadowMap, PerspectiveCamera, PointLight, Scene,
   ShadowMaterial, Shape, ShapeGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { Drafting, type Words } from './drafting'
 import { clamp, lerp, smooth, softClose } from './ease'
 import { board, contactTexture, FinishKit, mesh, plane } from './kit'
-import { BAY, D, DOOR, DRAWER, FOOT, FRONT, H, LEVEL, NICHE, SHEET, SHELF, SHELVES, SOCKET, T, W, type Sheet } from './wardrobe'
+import { BAY, D, DOOR, DRAWER, FOOT, FRONT, GAP, GRIP, H, LEVEL, NICHE, RAIL, SHEET, SHELF, SHELVES, SOCKET, T, W, type Sheet } from './wardrobe'
 
 /** Soft shade where a wall of the niche meets its neighbours: left, right, top, bottom of the plane. */
 function corners(l: number, r: number, t: number, b: number) {
@@ -27,15 +27,23 @@ function corners(l: number, r: number, t: number, b: number) {
   const m = new CanvasTexture(c); m.colorSpace = SRGBColorSpace; return m
 }
 
-/** The same soft shade as a transparent layer, for the back of a compartment. */
-function hollow() {
+/** The same soft shade as a transparent layer, for the walls of a compartment. */
+function hollow(l: number, r: number, t: number, b: number) {
   const c = document.createElement('canvas'); c.width = c.height = 64
   const g = c.getContext('2d')!, px = g.createImageData(64, 64)
   for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
     const near = (d: number, reach: number) => Math.max(0, 1 - d / reach) ** 2
-    const a = 0.5 * near(y, 44) + 0.34 * near(x, 26) + 0.2 * near(63 - x, 26) + 0.14 * near(63 - y, 18)
-    px.data.set([44, 32, 20, 255 * Math.min(0.62, a)], (y * 64 + x) * 4)
+    const a = t * near(y, 44) + l * near(x, 26) + r * near(63 - x, 26) + b * near(63 - y, 18)
+    px.data.set([44, 32, 20, 255 * Math.min(0.62, a) * (l ? 1 : smooth(0, 22, x))], (y * 64 + x) * 4)          // a side wall is open to the light at its front
   }
+  g.putImageData(px, 0, 0)
+  const m = new CanvasTexture(c); m.colorSpace = SRGBColorSpace; return m
+}
+/** The skirting board that was there when the niche was measured; it fades out with the wall. */
+function skirting() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 32
+  const g = c.getContext('2d')!, px = g.createImageData(1024, 32)
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 1024; x++) px.data.set([...(y < 3 ? [206, 210, 202] : [249, 250, 247]), 255 * smooth(0.4, 0.82, 1 - Math.abs(x / 512 - 1))], (y * 1024 + x) * 4)
   g.putImageData(px, 0, 0)
   const m = new CanvasTexture(c); m.colorSpace = SRGBColorSpace; return m
 }
@@ -51,6 +59,8 @@ function plaster() {
   const m = new CanvasTexture(c); m.colorSpace = SRGBColorSpace; return m
 }
 
+type P3 = [number, number, number]
+const VENEER = 0.3
 interface View { az: number; el: number; span: number; fov: number; y: number; x: number; z: number }
 
 export const STOPS = [0.19, 0.46, 0.72, 1]
@@ -60,8 +70,8 @@ export class BuildScene {
   readonly kit: FinishKit
   private scene = new Scene()
   private camera = new PerspectiveCamera(24, 1, 10, 4000)
-  private boards: { m: Mesh; at: [number, number, number]; from: [number, number, number]; order: number }[] = []
-  private fronts: { g: Group; dir: number; slide: boolean; home: [number, number, number]; order: number }[] = []
+  private boards: { m: Mesh; at: P3; from: P3; order: number }[] = []
+  private fronts: { g: Group; dir: number; slide: boolean; home: P3; order: number }[] = []
   private lines: LineSegments
   private lineMat = new LineBasicMaterial({ color: '#1D4A3D', transparent: true })
   private site = new Group()            // what stands in the niche while it is measured
@@ -69,15 +79,18 @@ export class BuildScene {
   private hall = new Group()            // the wall and the shade the finished piece stands against
   private plaster = new MeshBasicMaterial({ transparent: true, depthWrite: false })
   private contact = new MeshBasicMaterial({ transparent: true, depthWrite: false })
+  private skirt = new MeshBasicMaterial({ transparent: true, depthWrite: false })
   private hollow = new MeshBasicMaterial({ transparent: true, depthWrite: false })
-  private ends: { m: Mesh; dir: number }[] = []       // the veneered end panels
+  private flank = new MeshBasicMaterial({ transparent: true, depthWrite: false })
+  private skins: { m: Mesh; at: P3; from: P3 }[] = []       // the veneer on the ends, the top and the plinth
   private laser = new MeshBasicMaterial({ color: '#17a86b', transparent: true, depthWrite: false })
   private haze = new MeshBasicMaterial({ color: '#17a86b', transparent: true, depthWrite: false })
   private sheet: Sheet = 'full'
   private draft: Drafting
   private lamp = new MeshBasicMaterial({ color: '#fff1d0', transparent: true, opacity: 0 })
+  private glow = new PointLight('#ffdca6', 0, 170)
   private sun = new DirectionalLight(0xffffff, 2.3)
-  private steel = new MeshStandardMaterial({ color: '#22231f', roughness: 0.5, metalness: 0.2 })
+  private steel = new MeshStandardMaterial({ color: '#22231f', roughness: 0.5, metalness: 0.2, shadowSide: FrontSide })
   private shade = new ShadowMaterial({ opacity: 0.17, color: new Color('#23261f') })
   private view = { w: 1, h: 1, vw: 1, vh: 1 }
   private flat = 0                       // 1 while the sheet is up: seen square on, and still
@@ -93,6 +106,7 @@ export class BuildScene {
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = PCFShadowMap
     this.kit = new FinishKit(this.renderer, 0.3)
+    this.kit.material.shadowSide = FrontSide          // shadows start at the lit face, or light leaks in along every joint
 
     this.scene.add(new AmbientLight(0xf4f6ff, 1.9), this.sun)
     this.sun.position.set(-260, 420, 420)
@@ -101,11 +115,12 @@ export class BuildScene {
     this.sun.shadow.radius = 8
     this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.6
     const s = this.sun.shadow.camera
-    s.left = -260; s.right = 260; s.top = 260; s.bottom = -220; s.near = 50; s.far = 1200
+    s.left = -170; s.right = 220; s.top = 255; s.bottom = -150; s.near = 50; s.far = 1200
     s.updateProjectionMatrix()
 
-    const floor = mesh(plane(1400, 1400), this.shade, false, true)
-    floor.rotation.x = -Math.PI / 2
+    const back = -D / 2 - 1, mid = -0.6, deep = D + 1
+    const floor = mesh(plane(1400, 1400), this.shade, false, true)          // it ends at the wall, or its shadow shows through
+    floor.rotation.x = -Math.PI / 2; floor.position.z = back - 0.4 + 700
     this.scene.add(floor)
 
     // the room: a wall with an alcove in it. The wall itself is the page's own colour and only catches shadows.
@@ -120,85 +135,111 @@ export class BuildScene {
       m.position.set(...at); m.rotation.set(rx, ry, 0); this.niche.add(m)
     }
     this.scene.add(this.niche)
-    const back = -D / 2 - 1, mid = -0.6, deep = D + 1
-    inner(ow, oh, [0, oh / 2, back], 0, 0, '#dcdfd6', [1, 1, 0.7, 0.8])
-    inner(deep, oh, [-ow / 2 - 0.4, oh / 2, mid], 0, Math.PI / 2, '#ced2c7', [0, 1, 0.5, 0.6])
-    inner(deep, oh, [ow / 2 + 0.4, oh / 2, mid], 0, -Math.PI / 2, '#ced2c7', [1, 0, 0.5, 0.6])
-    inner(ow + 1, deep, [0, oh + 0.4, mid], Math.PI / 2, 0, '#b9beb2', [0.6, 0.6, 0, 1])
+    const up = oh + 0.4                                 // the walls meet the ceiling and each other, or the page shows through
+    inner(ow + 0.8, up, [0, up / 2, back], 0, 0, '#dcdfd6', [1, 1, 0.7, 0.8])
+    inner(deep, up, [-ow / 2 - 0.4, up / 2, mid], 0, Math.PI / 2, '#ced2c7', [0, 1, 0.5, 0.6])
+    inner(deep, up, [ow / 2 + 0.4, up / 2, mid], 0, -Math.PI / 2, '#ced2c7', [1, 0, 0.5, 0.6])
+    inner(ow + 1, deep, [0, up, mid], Math.PI / 2, 0, '#b9beb2', [0.6, 0.6, 0, 1])
     inner(ow, deep, [0, 0.1, mid], -Math.PI / 2, 0, '#d3d5cb', [0.7, 0.7, 1, 0])
     this.survey(back, mid, deep)
 
     // a wall behind the finished piece, its shadow on it, and the dark line where furniture meets the floor
-    this.plaster.map = plaster(); this.contact.map = contactTexture(); this.hollow.map = hollow()
-    const behind = mesh(plane(1100, 460), this.plaster), cast = mesh(plane(1100, 460), this.shade, false, true), foot = mesh(plane(W + 46, D + 34), this.contact)
+    this.plaster.map = plaster(); this.skirt.map = skirting(); this.contact.map = contactTexture()
+    this.hollow.map = hollow(0.34, 0.2, 0.5, 0.14); this.flank.map = hollow(0, 0.44, 0.4, 0.2)
+    const behind = mesh(plane(1100, 460), this.plaster), cast = mesh(plane(1100, 460), this.shade, false, true), skirt = mesh(plane(1100, 7), this.skirt), foot = mesh(plane(W + 46, D + 34), this.contact)
     behind.position.set(0, 230, back - 0.6); cast.position.set(0, 230, back - 0.4)
-    behind.renderOrder = -1
+    skirt.position.set(0, 3.5, back - 0.5); behind.renderOrder = -2; skirt.renderOrder = -1
     foot.rotation.x = -Math.PI / 2; foot.position.set(2, 0.2, 12)
-    this.hall.add(behind, cast, foot); this.scene.add(this.hall)
+    this.hall.add(behind, skirt, cast, foot); this.scene.add(this.hall)
 
     const segs: { g: BufferGeometry; x: number; y: number; z: number }[] = []
-    const put = (w: number, h: number, t: number, at: [number, number, number], from: [number, number, number], order: number) => {
-      const mat = new MeshStandardMaterial({ color: '#dcc8ab', roughness: 0.75, transparent: true })
-      const m = mesh(board(w, h, t, at[0], at[1], 0.3), mat, true, true)
-      this.scene.add(m)
-      this.boards.push({ m, at, from, order })
-      segs.push({ g: new EdgesGeometry(board(w, h, t, 0, 0, 0)), x: at[0], y: at[1], z: at[2] })
+    const maple = () => new MeshStandardMaterial({ color: '#dcc8ab', roughness: 0.75, transparent: true, shadowSide: FrontSide })
+    const part = (g: BufferGeometry, mat: MeshStandardMaterial, at: P3, from: P3, order: number, edges?: BufferGeometry) => {
+      const m = mesh(g, mat, true, true)
+      this.scene.add(m); this.boards.push({ m, at, from, order })
+      if (edges) segs.push({ g: new EdgesGeometry(edges), x: at[0], y: at[1], z: at[2] })
     }
-    const y0 = FOOT, yc = y0 + H / 2, bay = BAY
-    put(W, T, D, [0, y0 + T / 2, 0], [0, 0, 110], 0)
-    put(W - 4, FOOT, 2, [0, FOOT / 2, D / 2 - 7], [0, 0, 110], 0.2)
-    put(T, H, D, [-W / 2 + T / 2, yc, 0], [0, 0, 110], 1)
-    put(T, H, D, [W / 2 - T / 2, yc, 0], [0, 0, 110], 1.4)
-    put(W - 2 * T, H - 2 * T, 1, [0, yc, -D / 2 + 0.6], [0, 0, 140], 2)
-    put(T, H - 2 * T, D - 0.4, [-bay, yc, 0], [0, 0, 110], 2.8)
-    put(T, H - 2 * T, D - 0.4, [bay, yc, 0], [0, 0, 110], 3.2)
-    put(W, T, D, [0, y0 + H - T / 2, 0], [0, 0, 110], 4)
-    const sh = (x: number, w: number, y: number, o: number) => put(w, SHELF, D - 6, [x, y0 + y, 0], [0, 0, 130], o)
-    const sw = W / 2 - bay - T, sx = bay + sw / 2 + T / 2
-    ;SHELVES.mid.forEach((y, i) => sh(0, bay * 2 - T, y, 4.4 + i * 0.35))
-    ;SHELVES.left.forEach((y) => sh(-sx, sw, y, 5.4))
-    ;SHELVES.right.forEach((y, i) => sh(sx, sw, y, 5.2 + i * 0.3))
+    const put = (w: number, h: number, t: number, at: P3, from: P3, order: number) => part(board(w, h, t, at[0], at[1], 0.3), maple(), at, from, order, board(w, h, t, 0, 0, 0))
+    // the ends stand on the floor, everything else is let into them
+    const y0 = FOOT, yc = y0 + H / 2, top = y0 + H, bay = BAY, IN = W / 2 - T, into = 0.6
+    put(T, top, D, [-W / 2 + T / 2, top / 2, 0], [-46, 0, 60], 0)
+    put(T, top, D, [W / 2 - T / 2, top / 2, 0], [46, 0, 60], 0.4)
+    put(2 * (IN + into), T, D - 0.2, [0, y0 + T / 2, 0], [0, 0, 110], 1)
+    put(2 * (IN + into), FOOT, 2, [0, FOOT / 2, D / 2 - 7], [0, 0, 110], 1.4)
+    put(2 * (IN + into), T, D - 0.2, [0, top - T / 2, 0], [0, 60, 0], 4)
+    for (const s of [-1, 1]) put(T, H - 2 * T + 2 * into, D - 0.4, [s * bay, yc, 0], [0, 0, 110], 3 + s * 0.2)
 
-    put(sw, 2, 3, [-sx, y0 + 177, 0], [0, 0, 130], 5.8)                                       // hanging rail
-    this.boards[this.boards.length - 1].m.material = new MeshStandardMaterial({ color: '#2b2c28', roughness: 0.45, metalness: 0.3 })
+    // the back panel, with its opening for the socket; it slides down in its groove before the top goes on
+    const bw = IN + into, bh = H / 2 - T + into, cut = SOCKET.cut / 2, hx = SOCKET.x, hy = SOCKET.y - yc
+    const sheet = new Shape([[-bw, -bh], [bw, -bh], [bw, bh], [-bw, bh]].map(([x, y]) => new Vector2(x, y)))
+    sheet.holes.push(new Path([[-cut, -cut], [-cut, cut], [cut, cut], [cut, -cut]].map(([x, y]) => new Vector2(hx + x, hy + y))))
+    const panel = new ExtrudeGeometry(sheet, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5)
+    part(panel, maple(), [0, yc, -D / 2 + 0.6], [0, 90, 0], 2, panel)
+    part(plane(cut * 2, cut * 2), new MeshStandardMaterial({ color: '#40382d', transparent: true }), [hx, SOCKET.y, -D / 2 - 0.2], [0, 90, 0], 2)
 
-    // shade in the depth of every compartment
-    const bays: [number, number, number[]][] = [[-sx, sw, SHELVES.left], [0, bay * 2 - T, [DRAWER.from + DRAWER.n * DRAWER.step, ...SHELVES.mid]], [sx, sw, SHELVES.right]]
-    for (const [x, w, shelves] of bays) {
-      const at = [T, ...shelves, H - T]
-      for (let i = 1; i < at.length; i++) {
-        const m = mesh(plane(w, at[i] - at[i - 1] - SHELF), this.hollow); m.position.set(x, y0 + (at[i] + at[i - 1]) / 2, -D / 2 + 1.4); this.hall.add(m)
+    // shelves, from the back panel to just behind the fronts; the one over the drawers comes out to the front
+    const bays: { x: number; w: number; shelves: number[]; order: number }[] = [
+      { x: 0, w: bay * 2 - T, shelves: SHELVES.mid, order: 4.4 }, { x: -(IN + bay + T / 2) / 2, w: IN - bay - T / 2, shelves: SHELVES.left, order: 5.4 },
+      { x: (IN + bay + T / 2) / 2, w: IN - bay - T / 2, shelves: SHELVES.right, order: 5.2 },
+    ]
+    const rear = -D / 2 + 1.1
+    for (const { x, w, shelves, order } of bays) {
+      shelves.forEach((y, i) => { const z = !x && !i ? D / 2 - 0.1 : D / 2 - 3; put(w + 2 * into, SHELF, z - rear, [x, y0 + y, (z + rear) / 2], [0, 0, 130], order + i * 0.32) })
+      // shade in the depth of every compartment: on its back, and on the side turned to the eye
+      const at = [T, ...shelves.flatMap(y => [y - SHELF / 2, y + SHELF / 2]), H - T]
+      for (let i = 0; i < at.length; i += 2) {
+        const h = at[i + 1] - at[i], y = y0 + (at[i + 1] + at[i]) / 2, depth = D - 1.5, m = mesh(plane(w, h), this.hollow), s = mesh(plane(depth, h), this.flank)
+        m.position.set(x, y, rear + 0.1); s.position.set(x - w / 2 + 0.05, y, rear + depth / 2); s.rotation.y = Math.PI / 2; this.hall.add(m, s)
       }
     }
-    // the ends of the carcass wear the same veneer as the fronts
-    for (const dir of [-1, 1]) {
-      const m = mesh(board(0.6, H, D, dir * (W / 2 + 0.3), yc, 0.1), this.kit.material, true, true)
-      m.position.set(dir * (W / 2 + 0.3), yc, 0); this.scene.add(m); this.ends.push({ m, dir })
+    // the hanging rail in its two sockets
+    const { x: rx, w: rw } = bays[1], e = rw / 2, steel = new MeshStandardMaterial({ color: '#2b2c28', roughness: 0.45, metalness: 0.3, transparent: true, shadowSide: FrontSide })
+    const rod = new LatheGeometry([[0, -e], [2.4, -e], [2.4, 0.8 - e], [1, 0.8 - e], [1, e - 0.8], [2.4, e - 0.8], [2.4, e], [0, e]].map(([x, y]) => new Vector2(x, y)), 20).rotateZ(Math.PI / 2)
+    part(rod, steel, [rx, y0 + RAIL, 0], [0, 0, 130], 5.8, board(rw, 2, 2, 0, 0, 0))
+
+    // what is seen of the carcass wears the same veneer as the fronts: both ends, the top, the plinth
+    const skin = (w: number, h: number, t: number, at: P3, from: P3, lying = false) => {
+      const m = mesh(board(w, h, t, at[0], at[1], 0.1, lying), this.kit.material, true, true); this.scene.add(m); this.skins.push({ m, at, from })
     }
+    for (const s of [-1, 1]) skin(VENEER, top, D, [s * (W + VENEER) / 2, top / 2, 0], [s * 34, 0, 0])
+    skin(W + 2 * VENEER, VENEER, D, [0, top + VENEER / 2, 0], [0, 30, 0], true)
+    for (const s of [-1, 1]) skin(T + 0.1, FOOT, 6.1, [s * (W - T) / 2, FOOT / 2, D / 2 - 2.95], [0, 0, 44])
+    skin(IN * 2, FOOT - 0.2, VENEER, [0, FOOT / 2, D / 2 - 6 + VENEER / 2], [0, 0, 44], true)
 
     // fronts: two doors on hinges, three drawers on runners
-    const dw = DOOR
-    const door = (left: boolean) => {
-      const g = new Group(), hx = left ? -W / 2 : W / 2, cx = left ? hx + dw / 2 : hx - dw / 2
-      g.position.set(hx, yc, D / 2)
-      const m = mesh(board(dw, H - 0.6, FRONT, cx, yc, 0.35), this.kit.material, true, true); m.position.set(cx - hx, 0, 1.2); g.add(m)
-      const b = mesh(board(1.2, 84, 2, 0, 0, 0.3), this.steel, true); b.position.set(left ? dw - 4 : -dw + 4, 0, 3.4); g.add(b)
-      this.scene.add(g)
-      this.fronts.push({ g, dir: left ? -1 : 1, slide: false, home: [hx, yc, D / 2], order: left ? 0 : 0.6 })
-      segs.push({ g: new EdgesGeometry(board(dw, H - 0.6, FRONT, 0, 0, 0)), x: cx, y: yc, z: D / 2 + 1.2 })
+    const grip = (len: number, upright: boolean) => {
+      const g = new Group(), bar = (w: number, h: number, d: number, x: number, y: number, z: number) => { const m = mesh(board(upright ? h : w, upright ? w : h, d, 0, 0, 0.25), this.steel, true, true); m.position.set(upright ? y : x, upright ? x : y, z); g.add(m) }
+      bar(len, 1.2, GRIP.t, 0, 0, FRONT + GRIP.off + GRIP.t / 2)
+      for (const s of [-1, 1]) bar(1.2, 1.2, GRIP.off + 0.4, s * (len / 2 - 3), 0, FRONT + GRIP.off / 2)
+      return g
     }
-    door(true); door(false)
+    const zinc = new MeshStandardMaterial({ color: '#aeb2ab', roughness: 0.4, metalness: 0.3 })
+    for (const s of [-1, 1]) {
+      const g = new Group(), w = DOOR + VENEER, h = H, hinge = s * (W / 2 + VENEER), cx = hinge - s * w / 2, cy = y0 + h / 2
+      g.position.set(hinge, cy, D / 2)
+      const m = mesh(board(w, h, FRONT, cx, cy, 0.25), this.kit.material, true, true); m.position.set(cx - hinge, 0, FRONT / 2 + 0.05); g.add(m)
+      const b = grip(84, true); b.position.set(-s * (w - 4.4), 0, 0); g.add(b)
+      for (const y of [-h / 2 + 12, -h / 6, h / 6, h / 2 - 12]) { const c = mesh(board(5.4, 4.6, 1.2, 0, 0, 0.4), zinc, false, true); c.position.set(-s * 6, y, -0.5); g.add(c) }
+      this.scene.add(g)
+      this.fronts.push({ g, dir: s, slide: false, home: [hinge, cy, D / 2], order: s < 0 ? 0 : 0.6 })
+      segs.push({ g: new EdgesGeometry(board(DOOR, h, FRONT, 0, 0, 0)), x: s * (W - DOOR) / 2, y: cy, z: (D + FRONT) / 2 })
+    }
+    const joint = new MeshBasicMaterial({ color: '#2b241c' })
     for (let i = 0; i < DRAWER.n; i++) {
-      const g = new Group(), h = DRAWER.h, y = y0 + DRAWER.from + h / 2 + i * DRAWER.step, w = bay * 2 - 0.6
+      const g = new Group(), h = DRAWER.h, y = y0 + h / 2 + i * DRAWER.step, w = bay * 2 - GAP
       g.position.set(0, y, D / 2)
-      const f = mesh(board(w, h, FRONT, 0, y, 0.35), this.kit.material, true, true); f.position.z = 1.2; g.add(f)
-      const box = mesh(board(w - 8, h - 9, D - 8, 0, 0, 0.3), (this.boards[0].m.material as MeshStandardMaterial).clone(), true, true); box.position.set(0, -2, -(D - 8) / 2); g.add(box)
-      const b = mesh(board(30, 1.2, 2, 0, 0, 0.3), this.steel, true); b.position.set(0, h / 2 - 5, 3.4); g.add(b)
+      const f = mesh(board(w, h, FRONT, 0, y, 0.25), this.kit.material, true, true); f.position.z = FRONT / 2 + 0.05; g.add(f)
+      const box = mesh(board(w - 8, h - 9, D - 8, 0, 0, 0.3), maple(), true, true); box.position.set(0, -2, -(D - 8) / 2); g.add(box)
+      // a dark plate inside the front, seen only in the joints round it
+      const over = i < DRAWER.n - 1 ? GAP : 0, dark = mesh(plane(w + 2 * GAP, h + over), joint); dark.position.set(0, over / 2, FRONT - 0.4); g.add(dark)
+      const b = grip(30, false); b.position.y = h / 2 - 5; g.add(b)
       this.scene.add(g)
       this.fronts.push({ g, dir: 0, slide: true, home: [0, y, D / 2], order: 1 + i * 0.35 })
-      segs.push({ g: new EdgesGeometry(board(w, h, FRONT, 0, 0, 0)), x: 0, y, z: D / 2 + 1.2 })
+      segs.push({ g: new EdgesGeometry(board(w, h, FRONT, 0, 0, 0)), x: 0, y, z: (D + FRONT) / 2 })
     }
-    const led = mesh(plane(bay * 2 - T, 1.2), this.lamp); led.position.set(0, y0 + H - T - 0.8, D / 2 - 6); this.scene.add(led)
+    // the strip of light over the open shelves, and what it throws on them
+    const led = mesh(plane(bay * 2 - T - 1, 0.9), this.lamp); led.position.set(0, top - T - 0.6, D / 2 - 6)
+    this.glow.position.set(0, top - T - 7, D / 2 - 9); this.scene.add(led, this.glow)
 
     // every edge of the piece: what the front view turns into when the camera leaves the sheet
     const pts: number[] = []
@@ -236,10 +277,12 @@ export class BuildScene {
     add(mesh(board(9.4, 3.2, 8.4, 0, 0, 0.8), new MeshStandardMaterial({ color: '#ffd000', roughness: 0.6 })), lx, LEVEL - 3.4, 4)
     this.scene.add(this.site)
 
-    const face = new MeshStandardMaterial({ color: '#fbfbf8', roughness: 0.5 }), hole = new MeshStandardMaterial({ color: '#8d9288', roughness: 0.8 })
+    // the socket stays on the wall for good: measured first, then seen through the opening in the back panel
     const s = new Group(); s.position.set(SOCKET.x, SOCKET.y, back + 0.6); this.scene.add(s)
-    add(mesh(board(8.4, 8.4, 1, 0, 0, 0.4), face, false, true), 0, 0, 0, s)
-    const ring = add(mesh(new CylinderGeometry(2.7, 2.7, 0.5, 28), hole), 0, 0, 0.4, s); ring.rotation.x = Math.PI / 2
+    const tint = (color: string) => new MeshStandardMaterial({ color, roughness: 0.6 })
+    add(mesh(board(8.4, 8.4, 1, 0, 0, 0.4), tint('#fbfbf8'), false, true), 0, 0, 0, s)
+    for (const [r, x, z, color] of [[3.1, 0, 0.3, '#a9ada3'], [2.8, 0, 0.32, '#dfe2da'], [0.5, -1, 0.34, '#33362f'], [0.5, 1, 0.34, '#33362f']] as const)
+      add(mesh(new CylinderGeometry(r, r, 0.5, 28), tint(color)), x, 0, z, s).rotation.x = Math.PI / 2
   }
 
   /** Canvas size, then the box inside it that the piece is framed for. */
@@ -290,10 +333,9 @@ export class BuildScene {
     this.site.visible = p < 0.32
     this.niche.visible = p < 0.4; this.hall.visible = !this.niche.visible             // changed behind the sheet
     this.plaster.opacity = smooth(0.46, 0.62, p); this.contact.opacity = smooth(0.52, 0.6, p); this.hollow.opacity = smooth(0.6, 0.7, p)
-    for (const { m, dir } of this.ends) {
-      const e = 1 - Math.pow(1 - clamp((p - 0.725) / 0.08), 3)
-      m.visible = p > 0.725; m.position.x = dir * (W / 2 + 0.3 + 34 * (1 - e))
-    }
+    this.skirt.opacity = this.plaster.opacity; this.flank.opacity = this.hollow.opacity
+    const skin = Math.pow(1 - clamp((p - 0.725) / 0.08), 3)
+    for (const { m, at, from } of this.skins) { m.visible = p > 0.725; m.position.set(at[0] + from[0] * skin, at[1] + from[1] * skin, at[2] + from[2] * skin) }
     const lit = smooth(0.02, 0.07, p); this.laser.opacity = lit * 0.95; this.haze.opacity = lit * 0.09
     this.lineMat.opacity = 0.75 * smooth(0.46, 0.49, p) * (1 - smooth(0.58, 0.7, p))
     this.lines.visible = p > 0.46 && p < 0.7
@@ -314,7 +356,7 @@ export class BuildScene {
       if (f.slide) f.g.position.set(f.home[0], f.home[1], f.home[2] + lerp(lerp(120, 44, come), 0, shut))
       else { f.g.position.set(f.home[0] + f.dir * lerp(24, 0, come), f.home[1], f.home[2] + lerp(40, 0, come)); f.g.rotation.y = f.dir * 1.45 * (1 - shut) }
     }
-    this.lamp.opacity = smooth(0.94, 0.99, p)
+    this.lamp.opacity = smooth(0.94, 0.99, p); this.glow.intensity = 900 * this.lamp.opacity
   }
 
   render() {

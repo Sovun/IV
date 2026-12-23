@@ -3,7 +3,7 @@
 // front view covers the wardrobe exactly. Line weights, arrows, slanted figures, blackened cuts, view marks and
 // the order of the three views follow the usual drawing standards.
 import { clamp, smooth } from './ease'
-import { BAY, D, DOOR, DRAWER, FOOT, FRONT, H, LEVEL, NICHE, SHEET, SHELF, SHELVES, SOCKET, T, W, type Sheet } from './wardrobe'
+import { BAY, D, DOOR, DRAWER, FOOT, FRONT, GAP, GRIP, H, LEVEL, NICHE, RAIL, SHEET, SHELF, SHELVES, SOCKET, T, W, type Sheet } from './wardrobe'
 
 type P2 = [number, number]
 type Plane = (a: number, b: number) => [number, number, number]
@@ -15,6 +15,7 @@ const TOP = FOOT + H, HALF = W / 2, IN = HALF - T, y0 = FOOT + T, y1 = TOP - T
 const front: Plane = (a, b) => [a, b, D / 2]
 const back: Plane = (a, b) => [a, b, -D / 2 - 1]
 const side: Plane = (a, b) => [NICHE.w / 2, b, a]
+const BAR = D / 2 + FRONT + GRIP.off                          // the back of a handle
 const mm = (cm: number) => String(Math.round(cm * 10))
 
 export class Drafting {
@@ -166,20 +167,22 @@ export class Drafting {
     this.fade = 1 - smooth(0.48, 0.545, p)
     const k = (i: number) => smooth(0.28 + i * 0.012, 0.35 + i * 0.012, p), s2 = SHELF / 2, at = (y: number) => FOOT + y
     this.pen(1.7)
-    this.rect(-HALF, FOOT, HALF, TOP, k(0)); this.rect(-HALF + 2, 0, HALF - 2, FOOT, k(1))
-    this.pen(1.2)
-    for (const s of [-1, 1]) { this.line([[s * IN, FOOT], [s * IN, TOP]], k(1)); for (const e of [-T / 2, T / 2]) this.line([[s * BAY + e, y0], [s * BAY + e, y1]], k(2)) }
+    this.rect(-HALF, 0, HALF, TOP, k(0))
+    this.pen(1.2); this.line([[-IN, FOOT], [IN, FOOT]], k(1))
+    for (const s of [-1, 1]) { this.line([[s * IN, 0], [s * IN, TOP]], k(1)); for (const e of [-T / 2, T / 2]) this.line([[s * BAY + e, y0], [s * BAY + e, y1]], k(2)) }
     this.line([[-IN, y0], [IN, y0]], k(2)); this.line([[-IN, y1], [IN, y1]], k(2))
     const shelf = (l: number, r: number, y: number, i: number) => { this.line([[l, at(y) - s2], [r, at(y) - s2]], k(i)); this.line([[l, at(y) + s2], [r, at(y) + s2]], k(i)) }
     SHELVES.left.forEach(y => shelf(-IN, -BAY - T / 2, y, 3))
     SHELVES.mid.forEach((y, i) => shelf(-BAY + T / 2, BAY - T / 2, y, 3 + i * 0.4))
     SHELVES.right.forEach((y, i) => shelf(BAY + T / 2, IN, y, 3 + i * 0.4))
     for (let i = 0; i < DRAWER.n; i++) {
-      const b = at(DRAWER.from + i * DRAWER.step), t = b + DRAWER.h, l = BAY - 0.3
+      const b = at(i * DRAWER.step), t = b + DRAWER.h, l = BAY - GAP / 2
       if (k(4) > 0) this.fill([[-l, b], [l, b], [l, t], [-l, t]], PAPER)
       this.pen(1.2); this.rect(-l, b, l, t, k(4)); this.pen(0.8); this.rect(-15, t - 5.6, 15, t - 4.4, k(5))
     }
-    this.pen(0.8); for (const y of [at(176), at(178)]) this.line([[-IN, y], [-BAY - T / 2, y]], k(5))          // hanging rail
+    this.pen(0.8); for (const y of [at(RAIL - 1), at(RAIL + 1)]) this.line([[-IN, y], [-BAY - T / 2, y]], k(5))          // hanging rail
+    for (const x of [-IN, -BAY - T / 2 - 0.8]) this.rect(x, at(RAIL - 2.4), x + 0.8, at(RAIL + 2.4), k(5))
+    this.socket(k(5))
     this.fade = out
     this.pen(0.8, [14, 3, 2, 3], 0.8); this.line([[0, -4], [0, TOP + 5]], k(5))
 
@@ -194,6 +197,8 @@ export class Drafting {
     else {
       this.chain([y(0, FOOT, -HALF), y(FOOT, TOP, -HALF)], 14, d(1)); this.chain([y(0, TOP, -HALF)], 27, d(3))
       this.chain(clear(SHELVES.left).map(([a, b]) => y(a, b, -76)), 0, d(3))
+      const { x: sx, y: sy } = SOCKET
+      this.chain([[[sx, sy + 6], [IN, sy + 6]]], 8, d(3)); this.chain([[[sx + 8, y0], [sx + 8, sy]]], -11, d(3))
       this.section(p, d); if (kind === 'full') this.plan(p, d)
     }
 
@@ -220,19 +225,28 @@ export class Drafting {
     c.setLineDash([])
   }
 
+  /** The opening in the back panel, exactly where the socket was measured. */
+  private socket(t: number) {
+    const { x, y, cut } = SOCKET, c = cut / 2, ring = (cx: number, r: number) => Array.from({ length: 33 }, (_, i): P2 => [cx + Math.cos(i * Math.PI / 16) * r, y + Math.sin(i * Math.PI / 16) * r])
+    this.pen(1.2); this.rect(x - c, y - c, x + c, y + c, t)
+    this.pen(0.8); this.line(ring(x, 2.9), t)
+    this.pen(0.8, [], t); for (const s of [-1, 1]) this.fill(ring(x + s, 0.5))
+    this.pen(0.8, [7, 3, 2, 3], 0.8); this.line([[x - 8, y], [x + 8, y]], t); this.line([[x, y - 8], [x, y + 8]], t)
+  }
+
   /** Cut along the axis, seen from the left, so it stands to the right of the front view. */
   private section(p: number, d: (i: number) => number) {
     const ox = 198, X = (z: number) => ox + z, k = (i: number) => smooth(0.32 + i * 0.012, 0.385 + i * 0.012, p), s2 = SHELF / 2
-    this.pen(1.2); this.rect(X(-D / 2), FOOT, X(D / 2), TOP, k(0))
+    this.pen(1.2); this.rect(X(-D / 2), 0, X(D / 2), TOP, k(0))
     for (let i = 0; i < DRAWER.n; i++) {
-      const b = FOOT + DRAWER.from + i * DRAWER.step, m = b + DRAWER.h / 2 - 2
-      this.pen(0.8); this.rect(X(-22), m - 11.3, X(30), m + 11.3, k(2))
-      this.pen(1); this.cut(X(30), b, X(30 + FRONT), b + DRAWER.h, k(2)); this.rect(X(30 + FRONT), b + DRAWER.h - 5.6, X(34.6), b + DRAWER.h - 4.4, k(3))
+      const b = FOOT + i * DRAWER.step, m = b + DRAWER.h / 2 - 2, g = b + DRAWER.h - 5
+      this.pen(0.8); this.rect(X(-22), m - DRAWER.h / 2 + 4.5, X(30), m + DRAWER.h / 2 - 4.5, k(2))
+      this.pen(1); this.cut(X(30), b, X(30 + FRONT), b + DRAWER.h, k(2)); this.line([[X(30 + FRONT), g], [X(BAR), g]], k(3)); this.rect(X(BAR), g - 0.6, X(BAR + GRIP.t), g + 0.6, k(3))
     }
     this.pen(1)
     this.cut(X(-D / 2), FOOT, X(D / 2), y0, k(1)); this.cut(X(-D / 2), y1, X(D / 2), TOP, k(1)); this.cut(X(-D / 2), y0, X(-D / 2 + 1), y1, k(1))
     this.cut(X(22), 0, X(24), FOOT, k(1))
-    SHELVES.mid.forEach(y => this.cut(X(-27), FOOT + y - s2, X(27), FOOT + y + s2, k(2)))
+    SHELVES.mid.forEach((y, i) => this.cut(X(-D / 2 + 1), FOOT + y - s2, X(i ? 27 : 30), FOOT + y + s2, k(2)))
     const e = [y0, ...SHELVES.mid.flatMap(v => [FOOT + v - s2, FOOT + v + s2]), y1]
     this.chain(Array.from({ length: e.length / 2 }, (_, i): [P2, P2] => [[X(D / 2), e[i * 2]], [X(D / 2), e[i * 2 + 1]]]), -18, d(3))
     this.chain([[[X(-D / 2), 0], [X(D / 2), 0]]], -14, d(2))
@@ -246,7 +260,8 @@ export class Drafting {
     const oy = -58, Y = (z: number) => oy - D / 2 - z, k = (i: number) => smooth(0.33 + i * 0.012, 0.395 + i * 0.012, p)
     const box = (l: number, z0: number, r: number, z1: number, i: number) => this.cut(l, Y(z1), r, Y(z0), k(i))
     this.pen(0.8); this.rect(-HALF, Y(D / 2), HALF, Y(-D / 2), k(0))
-    this.line([[-IN, Y(27)], [IN, Y(27)]], k(1)); this.rect(-BAY + 0.3, Y(30 + FRONT), BAY - 0.3, Y(30), k(1)); this.rect(-15, Y(34.6), 15, Y(33), k(2))
+    this.line([[-IN, Y(27)], [IN, Y(27)]], k(1)); this.rect(-BAY + GAP / 2, Y(30 + FRONT), BAY - GAP / 2, Y(30), k(1)); this.rect(-15, Y(BAR + GRIP.t), 15, Y(BAR), k(2))
+    for (const x of [-12, 12]) this.line([[x, Y(30 + FRONT)], [x, Y(BAR)]], k(2))
     this.pen(1)
     for (const s of [-1, 1]) {
       const o = (a: number, b: number): P2 => s < 0 ? [-b, -a] : [a, b]
@@ -264,7 +279,7 @@ export class Drafting {
     this.chain([[[-HALF, Y(D / 2)], [-HALF, Y(-D / 2)]]], 14, d(3))
     const m = smooth(0.36, 0.42, p), [A] = this.words.cuts
     this.pen(1, [], m); this.text(`${A}-${A}`, 0, oy + 5.5, { size: 1.15, weight: 500 })
-    this.mark(-HALF - 4, 157, -1, 0, A, m); this.mark(HALF + 4, 157, 1, 0, A, m)
+    this.mark(-HALF - 4, 165, -1, 0, A, m); this.mark(HALF + 26, 165, 1, 0, A, m)
   }
 
   /** The two ends of a cutting plane: a heavy stroke, an arrow the way you look, a letter. */
