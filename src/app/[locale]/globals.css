@@ -201,7 +201,7 @@ html.motion:not(.no-gl) .cell:not([data-front='niche']) .cell__tag { background:
   .hero__copy h1 { margin-left: -0.04em; }
   .swatches { position: absolute; z-index: 2; right: calc(var(--m) + (100% - var(--m) * 2) * 5 / 12 + 26px); bottom: calc(var(--sill) + 12px + var(--cab) * var(--low) + 17px); }
   .hero__floor { position: absolute; z-index: -1; inset: auto 0 0; height: var(--sill); }
-  .hero__floor p { position: absolute; right: var(--m); bottom: 0; line-height: calc(var(--sill) - 12px); }
+  .hero__floor p { position: absolute; left: var(--m); bottom: 0; line-height: calc(var(--sill) - 12px); }
   .hero__copy p { margin: 0.9em 0 1.3em; }
   html.motion:not(.no-gl) .hero { height: 210svh; }
   html.motion:not(.no-gl) .hero__stage { position: sticky; top: 0; }
@@ -239,7 +239,7 @@ html.motion:not(.no-gl) .cell:not([data-front='niche']) .cell__tag { background:
   .cell--bathrooms { order: 7; }
   .cell__tag { padding: 30px 16px 14px; }
   .cell[data-front='up'] .cell__tag { inset: auto 0 0; padding: 30px 16px 14px; background: linear-gradient(transparent, rgb(20 22 19 / 0.62)); }
-  .hero__floor { padding: 14px var(--m) 16px; margin-top: 12px; }
+  .hero__floor { padding: calc(11vw + 6px) var(--m) 16px; margin-top: 12px; }        /* the open flaps reach over the floor; the line stands clear of them */
   .hero__room { display: none; }
 }
 @media (max-width: 359px) { .head__tg, .swatches__name { display: none; } .hero h1 { font-size: 2.5rem; } }

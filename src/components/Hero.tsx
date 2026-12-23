@@ -121,7 +121,7 @@ export default function Hero({ items, title, lede, cta, ctaHref, more, fit, room
       el.classList.add('is-gl')
 
       // ── doors ──
-      const state = items.map((it, i) => ({ v: sc.amount(i), rest: it.section.rest }))
+      const state = items.map((it, i) => ({ v: sc.amount(i), rest: wide ? it.section.rest : Math.max(it.section.rest, 0.82) }))
       const paint = (i: number) => {
         sc.open(i, state[i].v)
         // a label is printed on the closed front or on the lit photo, and steps out while the door passes

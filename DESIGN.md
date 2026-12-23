@@ -29,7 +29,8 @@ Signature:   the hero cabinet (src/cabinet/hero-scene.ts). It is laid out from t
              arrival to show the work, and scrolling walks you through the kitchen's niche into the kitchen.
 Emotion:     "someone made this for me, and it fits."
 Motion verb: swing open, soft-close. Quick to start, slow over the last few degrees.
-Screenshot:  the cabinet filling the window, six compartments open and lit, two doors shut or ajar.
+Screenshot:  the cabinet filling the window, seven compartments open and lit, the study's door ajar to show its front.
+             On a phone all eight stand open: there is no pointer to open the last one.
 ```
 
 ## Palette

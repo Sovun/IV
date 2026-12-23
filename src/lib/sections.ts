@@ -10,7 +10,7 @@ export interface Section {
   key: CategoryKey
   slug: string
   front: Front
-  rest: number        // how far the front stands open at rest, 0 to 1
+  rest: number        // how far the front stands open at rest, 0 to 1; on a phone, with no pointer to open it, all stand open
   lead: string        // /public/lead: the photo in the compartment and at the top of the section page
 }
 
@@ -21,7 +21,7 @@ export const SECTIONS: Section[] = [
   { key: 'Stairs',                slug: 'stairs',    front: 'niche', rest: 1,    lead: '/lead/stairs.jpg' },
   { key: 'Tables',                slug: 'tables',    front: 'down',  rest: 0.82,   lead: '/lead/tables.jpg' },
   { key: 'Study',                 slug: 'studies',   front: 'right', rest: 0.26,   lead: '/lead/studies.jpg' },
-  { key: 'Bathroom_and_Sauna',    slug: 'bathrooms', front: 'down',  rest: 0,    lead: '/lead/bathrooms.jpg' },
+  { key: 'Bathroom_and_Sauna',    slug: 'bathrooms', front: 'down',  rest: 0.82, lead: '/lead/bathrooms.jpg' },
   { key: 'Interior_Decorations',  slug: 'decor',     front: 'up',    rest: 0.82, lead: '/lead/decor.jpg' },
 ]
 

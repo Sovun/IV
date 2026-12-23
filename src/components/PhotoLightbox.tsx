@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import Lightbox from 'yet-another-react-lightbox'
 import 'yet-another-react-lightbox/styles.css'
 import type { Photo } from '@/lib/gallery'
@@ -11,6 +11,11 @@ const LABELS = { Previous: 'Попереднє фото', Next: 'Наступн�
 
 export default function PhotoLightbox({ photos, at, ua, want, onClose }: { photos: Photo[]; at: number; ua: boolean; want: string; onClose: () => void }) {
   const [now, setNow] = useState(at)
+  // one list for as long as the viewer is open: a new one would send it back to the first photo
+  const slides = useMemo(() => photos.map(p => ({
+    src: url(p.src, 1920), alt: p.alt?.[ua ? 1 : 0], width: p.width, height: p.height,
+    srcSet: [828, 1200, 1920].map(w => ({ src: url(p.src, w), width: w, height: Math.round((w * p.height) / p.width) })),
+  })), [photos, ua])
   const choose = () => {
     setWish(photos[now])
     onClose()
@@ -35,10 +40,7 @@ export default function PhotoLightbox({ photos, at, ua, want, onClose }: { photo
           </div>
         ),
       }}
-      slides={photos.map(p => ({
-        src: url(p.src, 1920), alt: p.alt?.[ua ? 1 : 0], width: p.width, height: p.height,
-        srcSet: [828, 1200, 1920].map(w => ({ src: url(p.src, w), width: w, height: Math.round((w * p.height) / p.width) })),
-      }))}
+      slides={slides}
     />
   )
 }
