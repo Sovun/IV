@@ -19,10 +19,10 @@ export const SECTIONS: Section[] = [
   { key: 'Wardrobes_and_Bedroom', slug: 'wardrobes', front: 'pair',  rest: 0.82,   lead: '/lead/wardrobes.jpg' },
   { key: 'Doors',                 slug: 'doors',     front: 'right', rest: 0.82, lead: '/lead/doors.jpg' },
   { key: 'Stairs',                slug: 'stairs',    front: 'niche', rest: 1,    lead: '/lead/stairs.jpg' },
-  { key: 'Tables',                slug: 'tables',    front: 'down',  rest: 0.82,   lead: '/lead/tables.jpg' },
+  { key: 'Tables',                slug: 'tables',    front: 'down',  rest: 0.96,   lead: '/lead/tables.jpg' },
   { key: 'Study',                 slug: 'studies',   front: 'right', rest: 0.26,   lead: '/lead/studies.jpg' },
-  { key: 'Bathroom_and_Sauna',    slug: 'bathrooms', front: 'down',  rest: 0.82, lead: '/lead/bathrooms.jpg' },
-  { key: 'Interior_Decorations',  slug: 'decor',     front: 'up',    rest: 0.82, lead: '/lead/decor.jpg' },
+  { key: 'Bathroom_and_Sauna',    slug: 'bathrooms', front: 'down',  rest: 0.96, lead: '/lead/bathrooms.jpg' },
+  { key: 'Interior_Decorations',  slug: 'decor',     front: 'up',    rest: 0.97, lead: '/lead/decor.jpg' },
 ]
 
 export const sectionBySlug = (slug: string) => SECTIONS.find(s => s.slug === slug)

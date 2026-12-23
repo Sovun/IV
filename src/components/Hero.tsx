@@ -113,7 +113,7 @@ export default function Hero({ items, title, lede, cta, ctaHref, more, fit, room
           const e = sc.inset(i), f = items[i].section.front
           c.style.setProperty('--panel', `${sc.panel(i)}px`)
           c.style.setProperty('--in-x', `${f === 'right' ? -e.right : e.left}px`)
-          c.style.setProperty('--in-y', `${f === 'up' && wide ? e.top : -e.bottom}px`)
+          c.style.setProperty('--in-y', `${-e.bottom}px`)
         })
       }
       build()

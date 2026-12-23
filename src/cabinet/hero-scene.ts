@@ -2,12 +2,12 @@
 // the scene is built in css pixels, so the plane z = 0 lines up with the DOM exactly. The DOM keeps the
 // links, the labels and the focus; this draws the furniture.
 import {
-  AmbientLight, Color, DirectionalLight, Group, type Material, type Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, ShadowMaterial, type Vector2, WebGLRenderer,
+  AmbientLight, BoxGeometry, Color, CylinderGeometry, DirectionalLight, Group, type Material, type Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, ShadowMaterial, type Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import type { Front } from '@/lib/sections'
 import { clamp, lerp } from './ease'
-import { board, contactTexture, FinishKit, framedFront, mesh, photoMaterial, photoTexture, plane } from './kit'
+import { board, contactTexture, FinishKit, framedFront, fuse, grip, innerMaterial, mesh, photoMaterial, photoTexture, plane, stoneTexture } from './kit'
 
 export interface CellSpec { x: number; y: number; w: number; h: number; front: Front; img: HTMLImageElement }
 /** A run is a block of compartments with one top edge; `top` gives it a stone worktop. */
@@ -16,9 +16,13 @@ export interface Layout { width: number; height: number; cells: CellSpec[]; runs
 
 const T = 13             // thickness of a front
 const GAP = 1.6          // shadow gap around a front
-const OPEN = 1.86        // radians: 107 degrees, the stop of a cabinet hinge
+const WALL = 9            // half a carcass board: two compartments share one of 18
+// radians: a door stops at 107 degrees like any cabinet hinge, a flap stops level, under the worktop or above the floor
+const OPEN = { x: 1.57, y: 1.86 }
 
-interface Cell { spec: CellSpec; hinges: { group: Group; axis: 'x' | 'y'; dir: number }[]; photo: Mesh; amount: number; cx: number; cy: number; pw: number; ph: number }
+/** A rod between a point on a front and a point in the carcass: a hinge arm or a stay. It follows the front. */
+interface Rod { m: Mesh; group: Group; on: Vector3; to: Vector3; len?: number }
+interface Cell { spec: CellSpec; hinges: { group: Group; axis: 'x' | 'y'; dir: number }[]; rods: Rod[]; photo: Mesh; amount: number; cx: number; cy: number; pw: number; ph: number }
 
 /** The width of the frame around a front's panel. */
 const frameOf = ({ w, h, front }: CellSpec, small: boolean) =>
@@ -41,9 +45,10 @@ export class HeroScene {
   private trash: { dispose(): void }[] = []
   dirty = true
 
-  private inner = new MeshStandardMaterial({ color: '#dcc8ab', roughness: 0.8 })
-  private edge = new MeshStandardMaterial({ color: '#b79870', roughness: 0.8 })
-  private stone = new MeshStandardMaterial({ color: '#dcddd7', roughness: 0.5 })
+  private deep = { value: 150 }
+  private inner = innerMaterial(this.deep)
+  private stone = new MeshStandardMaterial({ color: '#d8d6cf', roughness: 0.5 })
+  private zinc = new MeshStandardMaterial({ color: '#a7a9a3', roughness: 0.4, metalness: 0.25 })
   private steel = new MeshStandardMaterial({ color: '#22231f', roughness: 0.5, metalness: 0.2 })
   private plinth = new MeshStandardMaterial({ color: '#2a2b27', roughness: 0.9 })
   private shade = new ShadowMaterial({ opacity: 0.2, color: new Color('#23261f') })
@@ -58,6 +63,8 @@ export class HeroScene {
     this.renderer.shadowMap.autoUpdate = false
     this.kit = new FinishKit(this.renderer, small ? 0.62 : 1)
     this.contact.map = contactTexture()
+    this.stone.map = stoneTexture()
+    this.kit.texture('oak').then(t => { this.inner.grain.value = t; this.dirty = true }).catch(() => {})
     this.scene.add(new AmbientLight(0xf4f6ff, 1.9), this.sun, this.sun.target, this.root)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.setScalar(small ? 2048 : 4096)
@@ -73,7 +80,7 @@ export class HeroScene {
     this.L = L
     const { width: W, height: H } = L
     this.D = Math.max(W, H) * 1.45
-    this.depth = this.small ? 78 : Math.round(clamp(W * 0.1, 110, 190))
+    this.deep.value = this.depth = this.small ? 78 : Math.round(clamp(W * 0.1, 110, 190))
     this.renderer.setSize(W, H, false)
     this.camera.fov = (2 * Math.atan(H / 2 / this.D) * 180) / Math.PI
     this.camera.aspect = W / H
@@ -97,61 +104,92 @@ export class HeroScene {
     const ground = H - L.floor + 200
     add(mesh(plane(W * 1.6, ground), this.ground), 0, Y(L.floor) - ground / 2, -22)
 
+    const gable = this.small ? 3 : 5, edge = Math.min(...L.runs.map(r => r.x))
     for (const r of L.runs) {
       const cx = X(r.x + r.w / 2), cy = Y(r.y + r.h / 2)
-      const side = (x: number) => add(mesh(board(T, r.h, d, x, cy), this.kit.material, true, true), x, cy, -d / 2 - T)
-      side(X(r.x) + T / 2 - 0.5); side(X(r.x + r.w) - T / 2 + 0.5)
+      // the ends stand a little proud of the compartments, and a hair behind their edges where two runs meet
+      for (const x of [X(r.x) - gable / 2, X(r.x + r.w) + gable / 2])
+        if (!r.top || L.runs.length === 1 || x < X(edge)) add(mesh(board(gable, r.h, d, x, cy, 0.8), this.kit.material, true, true), x, cy, -d / 2 - T - 0.3)
       if (r.top) {
-        const t = this.small ? 9 : 16
-        add(mesh(board(r.w + (this.small ? 4 : 10), t, d + 16, 0, 0, 1), this.stone, true, true), cx + (this.small ? 0 : -4), Y(r.y) + t / 2 + 1, -d / 2 + 8)
+        const t = this.small ? 11 : 18, over = gable + (this.small ? 4 : 7)
+        add(mesh(board(r.w + over * (L.runs.length === 1 ? 2 : 1), t, d + 20, cx, 0, 1.6), this.stone, true, true), cx - (L.runs.length === 1 ? 0 : over / 2), Y(r.y) + t / 2 + 1.5, -d / 2 + 6)
       } else {
-        add(mesh(board(r.w, T, d, cx, 0, 1.4, true), this.kit.material, true, true), cx, Y(r.y) - T / 2, -d / 2 - T)
+        add(mesh(board(r.w + gable * 2, gable, d, cx, 0, 0.8, true), this.kit.material, true, true), cx, Y(r.y) + gable / 2, -d / 2 - T - 0.3)
       }
       const foot = L.floor - (r.y + r.h)
       if (foot > 2) {
-        add(mesh(board(r.w - 28, foot, 10, 0, 0, 0), this.plinth, false, true), cx, Y(r.y + r.h) - foot / 2, -34)
+        add(mesh(board(r.w - 28, foot + 14, 10, 0, 0, 0), this.plinth, false, true), cx, Y(r.y + r.h) - foot / 2 - 7, -34)      // down past the edge of the floor
         add(mesh(plane(r.w + 40, this.small ? 18 : 34), this.contact), cx, Y(L.floor) - (this.small ? 9 : 17), -20)
       }
     }
 
+    const u = this.small ? 0.62 : 1
     this.cells = L.cells.map((c, i) => {
       const cx = X(c.x + c.w / 2), cy = Y(c.y + c.h / 2)
-      const wall = 9, iw = c.w - wall * 2, ih = c.h - wall * 2
-      // carcass edges around the opening, seen when the front is away
-      const rim = (w: number, h: number, x: number, y: number) =>
-        add(mesh(board(w, h, d, 0, 0, 0), [this.inner, this.inner, this.inner, this.inner, this.edge, this.inner] as Material[], false, true), x, y, -d / 2 - T)
-      rim(wall, c.h, cx - c.w / 2 + wall / 2, cy); rim(wall, c.h, cx + c.w / 2 - wall / 2, cy)
-      rim(iw, wall, cx, cy + c.h / 2 - wall / 2); rim(iw, wall, cx, cy - c.h / 2 + wall / 2)
+      const iw = c.w - WALL * 2, ih = c.h - WALL * 2
+      // the carcass round the opening: pale inside, its front edges and outer faces in the veneer of the fronts
+      const veneer = this.kit.material, pale = this.inner.material
+      const rim = (w: number, h: number, x: number, y: number, inside: number, lying: boolean) =>
+        add(mesh(board(w, h, d, x, y, 0, lying), [0, 1, 2, 3, 4, 5].map(f => (f === inside ? pale : veneer)) as Material[], false, true), x, y, -d / 2 - T)
+      rim(WALL, c.h, cx - c.w / 2 + WALL / 2, cy, 0, false); rim(WALL, c.h, cx + c.w / 2 - WALL / 2, cy, 1, false)
+      rim(iw, WALL, cx, cy + c.h / 2 - WALL / 2, 3, true); rim(iw, WALL, cx, cy - c.h / 2 + WALL / 2, 2, true)
 
       const mat = photoMaterial(photoTexture(c.img))
       mat.uniforms.uSize.value.set(iw, ih)
-      mat.uniforms.uTop.value = c.front === 'up' && !this.small ? 1 : 0
       this.trash.push(mat, mat.uniforms.map.value)
       const photo = add(mesh(plane(iw, ih), mat), cx, cy, -d + 2)
 
-      const hinges: Cell['hinges'] = []
-      const fw = c.w - GAP * 2, fh = c.h - GAP * 2
-      const door = (w: number, h: number, ox: number, oy: number, px: number, py: number, axis: 'x' | 'y', dir: number, bar: [number, number, number, number]) => {
-        const g = new Group(); g.position.set(px, py, -T); this.root.add(g)
-        add(mesh(framedFront(w, h, T, ox, oy, frame), this.kit.material, true, true), ox - px, oy - py, T / 2, g)
-        add(mesh(board(bar[2], bar[3], 9, 0, 0, 1.5), this.steel, true, false), bar[0] - px, bar[1] - py, T + 5, g)
-        hinges.push({ group: g, axis, dir })
+      const hinges: Cell['hinges'] = [], rods: Rod[] = []
+      const rod = (group: Group, on: [number, number, number], to: [number, number, number], w: number, t: number, len?: number) => {
+        const m = mesh(new BoxGeometry(w, t, 1).translate(0, 0, 0.5), len ? this.steel : this.zinc, true, true)
+        add(m, 0, 0, 0); rods.push({ m, group, on: new Vector3(...on), to: new Vector3(...to), len })
       }
-      const t = this.small ? 3.5 : 5, frame = frameOf(c, this.small), inset = frame * 0.4
+      const fw = c.w - GAP * 2, fh = c.h - GAP * 2, flap = c.front === 'up' || c.front === 'down'
+      const t = this.small ? 3.4 : 5, frame = frameOf(c, this.small), inset = frame * 0.46
       const L_ = cx - fw / 2, R = cx + fw / 2, U = cy + fh / 2, B = cy - fh / 2
       const bh = Math.min(fh * 0.3, 150), bw = Math.min(fw * 0.3, 120)
-      switch (c.front) {
-        case 'left':  door(fw, fh, cx, cy, L_, cy, 'y', -1, [R - inset, cy, t, bh]); break
-        case 'right': door(fw, fh, cx, cy, R, cy, 'y', 1, [L_ + inset, cy, t, bh]); break
-        case 'up':    door(fw, fh, cx, cy, cx, U, 'x', -1, [cx, B + inset, bw, t]); break
-        case 'down':  door(fw, fh, cx, cy, cx, B, 'x', 1, [cx, U - inset, bw, t]); break
-        case 'pair': {
-          const w = fw / 2 - GAP / 2
-          door(w, fh, L_ + w / 2, cy, L_, cy, 'y', -1, [cx - inset, cy, t, bh])
-          door(w, fh, R - w / 2, cy, R, cy, 'y', 1, [cx + inset, cy, t, bh])
+      // a front turns about an edge of its back; the one that lifts turns about its face, to stay clear of the worktop
+      const door = (w: number, h: number, ox: number, oy: number, px: number, py: number, dir: number, bar: [number, number]) => {
+        const g = new Group(), axis = flap ? 'x' as const : 'y' as const, back = c.front === 'up' ? -T : 0
+        g.position.set(px, py, -T - back); this.root.add(g)
+        add(mesh(framedFront(w, h, T, ox, oy, frame, flap), veneer, true, true), ox - px, oy - py, back + T / 2, g)
+        add(mesh(grip(flap ? bw : bh, !flap, t, t * (this.small ? 1.5 : 1.9)), this.steel, true, true), bar[0] - px, bar[1] - py, back + T, g)
+        hinges.push({ group: g, axis, dir })
+        // concealed hinges: a cup let into the frame, a plate on the wall of the carcass, an arm between them
+        const s = Math.sign((flap ? oy - py : ox - px)), cup = Math.min(frame * 0.27, 9.5 * u), at = frame * 0.5
+        const span = flap ? w : h, n = span < 250 * u ? 2 : span < 420 * u ? 3 : 4
+        for (let k = 0; k < n; k++) {
+          const q = (k / (n - 1) - 0.5) * (span - Math.min(span * 0.3, 104 * u))
+          const plate = board(flap ? cup * 1.5 : cup * 1.7, flap ? cup * 1.7 : cup * 3.1, 1.2, 0, 0, 0.5)
+          if (flap) plate.scale(2, 1, 1)
+          const dish = new CylinderGeometry(cup, cup, 1.6, 24).rotateX(Math.PI / 2).translate(0, 0, -0.7)
+          add(mesh(fuse([plate, dish]), this.zinc, false, true), flap ? ox - px + q : s * at, flap ? s * at : q, back - 0.4, g)
+          const wx = px - s * GAP + s * (WALL + 2 * u), wy = py - s * GAP + s * (WALL + 2 * u), deep = Math.min(44 * u, d * 0.4)
+          add(mesh(board(flap ? cup * 1.3 : 4 * u, flap ? 4 * u : cup * 1.3, deep, 0, 0, 0.8), this.zinc, true, true), flap ? ox + q : wx, flap ? wy : oy + q, -T - 5 * u - deep / 2)
+          const screw = (x: number, y: number, z: number) => { const g = new CylinderGeometry(1.7 * u, 1.7 * u, 0.5, 12); return (flap ? g : g.rotateZ(Math.PI / 2)).translate(x, y, z) }
+          const face = s * 2.1 * u
+          add(mesh(fuse([0.18, -0.26].map(f => screw(flap ? 0 : face, flap ? face : 0, deep * f))), this.steel), flap ? ox + q : wx, flap ? wy : oy + q, -T - 5 * u - deep / 2)
+          rod(g, flap ? [ox - px + q, s * at, back - 2] : [s * at, q, back - 2], flap ? [ox + q, wy, -T - 9 * u] : [wx, oy + q, -T - 9 * u], flap ? cup * 1.1 : 3.4 * u, flap ? 3.4 * u : cup * 1.1)
+        }
+        // a flap also hangs on a stay at either side
+        if (flap) for (const e of [-1, 1]) {
+          const x = e * (w / 2 - WALL - 5 * u), on: [number, number, number] = [ox - px + x, s * h * 0.46, back - 2], to: [number, number, number] = [ox + x, py + s * h * 0.6, -T - d * 0.42]
+          rod(g, on, to, 2.6 * u, 2.6 * u)
+          rod(g, on, to, 5.4 * u, 5.4 * u, h * 0.42)
         }
       }
-      return { spec: c, hinges, photo, amount: amounts[i] ?? (c.front === 'niche' ? 1 : 0), cx, cy, pw: iw, ph: ih }
+      switch (c.front) {
+        case 'left':  door(fw, fh, cx, cy, L_, cy, -1, [R - inset, cy]); break
+        case 'right': door(fw, fh, cx, cy, R, cy, 1, [L_ + inset, cy]); break
+        case 'up':    door(fw, fh, cx, cy, cx, U, -1, [cx, B + inset]); break
+        case 'down':  door(fw, fh, cx, cy, cx, B, 1, [cx, U - inset]); break
+        case 'pair': {
+          const w = fw / 2 - GAP / 2
+          door(w, fh, L_ + w / 2, cy, L_, cy, -1, [cx - inset, cy])
+          door(w, fh, R - w / 2, cy, R, cy, 1, [cx + inset, cy])
+        }
+      }
+      return { spec: c, hinges, rods, photo, amount: amounts[i] ?? (c.front === 'niche' ? 1 : 0), cx, cy, pw: iw, ph: ih }
     })
     this.cells.forEach((_, i) => { this.crop(i, 0); this.open(i, this.cells[i].amount) })
     this.move()
@@ -163,7 +201,13 @@ export class HeroScene {
     const c = this.cells[i]
     if (!c) return
     c.amount = amount
-    for (const h of c.hinges) h.group.rotation[h.axis] = h.dir * amount * OPEN
+    for (const h of c.hinges) h.group.rotation[h.axis] = h.dir * amount * OPEN[h.axis]
+    for (const { m, group, on, to, len } of c.rods) {
+      m.position.copy(to)
+      const end = new Vector3().copy(on).applyEuler(group.rotation).add(group.position)
+      m.lookAt(end)
+      m.scale.z = Math.min(len ?? Infinity, to.distanceTo(end))
+    }
     ;(c.photo.material as ShaderMaterial).uniforms.uLit.value = clamp(amount * 2.2)
     this.renderer.shadowMap.needsUpdate = true
     this.dirty = true
@@ -268,7 +312,8 @@ export class HeroScene {
   dispose() {
     this.trash.forEach(d => d.dispose())
     this.kit.dispose()
-    ;[this.inner, this.edge, this.stone, this.steel, this.plinth, this.shade, this.ground, this.contact].forEach(m => m.dispose())
+    this.stone.map?.dispose()
+    ;[this.inner.material, this.zinc, this.stone, this.steel, this.plinth, this.shade, this.ground, this.contact].forEach(m => m.dispose())
     this.renderer.dispose()
   }
 }

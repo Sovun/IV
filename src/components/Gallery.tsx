@@ -9,22 +9,25 @@ import type { Photo } from '@/lib/gallery'
 const Lightbox = dynamic(() => import('./PhotoLightbox'), { ssr: false })
 
 // Rows of equal height: every photo keeps its own shape and the row always fills the width. The strongest
-// photos come first, the last place is a closed front with the rest behind it.
+// photos come first, the last place is a closed front with the next lot behind it.
 export default function Gallery({ photos, first }: { photos: Photo[]; first: number }) {
   const t = useTranslations('portfolio')
   const ua = useLocale() === 'ua'
-  const [all, setAll] = useState(photos.length <= first)
+  // as many again each time; a last handful is not worth another press
+  const upTo = (n: number) => (photos.length - n <= 4 ? photos.length : n)
+  const [shown, setShown] = useState(() => upTo(first))
+  const next = upTo(shown + first) - shown
   const [at, setAt] = useState(-1)
   const list = useRef<HTMLUListElement>(null)
-  const showAll = () => {
-    flushSync(() => setAll(true))
-    list.current!.children[first].querySelector('button')!.focus({ preventScroll: true })
+  const showMore = () => {
+    flushSync(() => setShown(shown + next))
+    list.current!.children[shown].querySelector('button')!.focus({ preventScroll: true })
   }
   const alt = (p: Photo) => p.alt?.[ua ? 1 : 0] ?? ''
   return (
     <>
       <ul className="wall" ref={list}>
-        {(all ? photos : photos.slice(0, first)).map((p, i) => {
+        {photos.slice(0, shown).map((p, i) => {
           const ratio = p.width / p.height
           return (
             <li key={p.id} style={{ '--ratio': ratio } as React.CSSProperties}>
@@ -36,9 +39,9 @@ export default function Gallery({ photos, first }: { photos: Photo[]; first: num
             </li>
           )
         })}
-        {!all && (
+        {next > 0 && (
           <li className="wall__more">
-            <button type="button" onClick={showAll}>{t('more', { count: photos.length - first })}</button>
+            <button type="button" onClick={showMore}>{t('more', { count: next })}<small>{t('shown', { shown, total: photos.length })}</small></button>
           </li>
         )}
       </ul>
