@@ -42,7 +42,7 @@ Screenshot:  the cabinet filling the window, seven compartments open and lit, th
 | muted | `#585D56` | 6.2:1 on plaster |
 | green | `#1D4A3D` | the glazed tile behind the vanity (Bathroom_and_Sauna/DSC_5389), the lacquered kitchen |
 | oriole | `#FFD000` | the bird in the logo: "open now", focus on dark, text selection. Never text on plaster |
-| wood | textures | `public/wood/oak.webp` drawn by `scripts/oak.mjs`; `public/wood/dark.webp` from DSC_5339, rectified and light-corrected from the original |
+| wood | textures | `public/wood/oak.webp` drawn by `scripts/oak.mjs`; `public/wood/dark.webp` from DSC_5339, rectified and light-corrected from the original; `public/wood/oak-sheet.webp` (the process wardrobe) from Poly Haven's "Oak Veneer 01", CC0, by `scripts/oak-sheet.mjs` |
 
 Colour comes from the furniture. The interface itself is plaster, ink and one green.
 
@@ -82,8 +82,9 @@ serif without copying it.
   The alcove is only there for the survey. Once made, the piece stands free by a wall, turned to show its side, its depth and
   its shadow: inside the alcove it reads as a flat picture.
   What was measured stays: the socket on the wall comes back on the drawing and behind its opening in the back panel. Fronts
-  end on one line, the joints between them are dark, and nothing raw shows once the piece is hung. Its veneer is to scale:
-  leaves 27 cm wide, book-matched from the axis out, three to a front, so the figure runs on from front to front.
+  end on one line, the joints between them are dark, and nothing raw shows once the piece is hung. Its veneer is
+  a scan of one real sheet, laid over the whole front once: the leaves come from the same log, so neighbours are alike, and no
+  two are the same. The ends are cut from the middle of the sheet, which the open shelves leave over.
 - Phone: as the first compartment moves up the screen its photo leans in, 1.7 times at most, on the oven cabinet at its
   left. A portrait window wide enough for the big cabinet walks to the same spot.
 - Buttons are flap fronts: the face tips up and the next face is behind it.

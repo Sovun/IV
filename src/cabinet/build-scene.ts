@@ -11,7 +11,7 @@ import {
 import { Drafting, type Words } from './drafting'
 import { clamp, lerp, smooth, softClose } from './ease'
 import { board, contactTexture, FinishKit, mesh, plane } from './kit'
-import { BAY, D, DOOR, DRAWER, FOOT, FRONT, GAP, GRIP, H, LEAF, LEVEL, NICHE, RAIL, SHEET, SHELF, SHELVES, SOCKET, T, W, type Sheet } from './wardrobe'
+import { BAY, D, DOOR, DRAWER, FOOT, FRONT, GAP, GRIP, H, LEVEL, NICHE, RAIL, SHEET, SHELF, SHELVES, SOCKET, T, VENEER_SHEET, W, type Sheet } from './wardrobe'
 
 /** Soft shade where a wall of the niche meets its neighbours: left, right, top, bottom of the plane. */
 function corners(l: number, r: number, t: number, b: number) {
@@ -105,7 +105,7 @@ export class BuildScene {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.75 : 2))
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = PCFShadowMap
-    this.kit = new FinishKit(this.renderer, 1, LEAF)
+    this.kit = new FinishKit(this.renderer, 1, VENEER_SHEET)
     this.kit.material.shadowSide = FrontSide          // shadows start at the lit face, or light leaks in along every joint
 
     this.scene.add(new AmbientLight(0xf4f6ff, 1.9), this.sun)
@@ -198,10 +198,10 @@ export class BuildScene {
     part(rod, steel, [rx, y0 + RAIL, 0], [0, 0, 130], 5.8, board(rw, 2, 2, 0, 0, 0))
 
     // what is seen of the carcass wears the same veneer as the fronts: both ends, the top, the plinth
-    const skin = (w: number, h: number, t: number, at: P3, from: P3, lying = false) => {
-      const m = mesh(board(w, h, t, at[0], at[1], 0.1, lying), this.kit.material, true, true); this.scene.add(m); this.skins.push({ m, at, from })
+    const skin = (w: number, h: number, t: number, at: P3, from: P3, lying = false, cut = at[0]) => {
+      const m = mesh(board(w, h, t, cut, at[1], 0.1, lying), this.kit.material, true, true); this.scene.add(m); this.skins.push({ m, at, from })
     }
-    for (const s of [-1, 1]) skin(VENEER, top, D, [s * (W + VENEER) / 2, top / 2, 0], [s * 34, 0, 0])
+    for (const s of [-1, 1]) skin(VENEER, top, D, [s * (W + VENEER) / 2, top / 2, 0], [s * 34, 0, 0], false, 0)   // cut from the middle of the sheet, which the open shelves leave over
     skin(W + 2 * VENEER, VENEER, D, [0, top + VENEER / 2, 0], [0, 30, 0], true)
     for (const s of [-1, 1]) skin(T + 0.1, FOOT, 6.1, [s * (W - T) / 2, FOOT / 2, D / 2 - 2.95], [0, 0, 44])
     skin(IN * 2, FOOT - 0.2, VENEER, [0, FOOT / 2, D / 2 - 6 + VENEER / 2], [0, 0, 44], true)

@@ -2,11 +2,11 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, ClampToEdgeWrapping, Color, DataTexture, Float32BufferAttribute,
   LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, MirroredRepeatWrapping, PlaneGeometry,
-  RGBAFormat, ShaderMaterial, SRGBColorSpace, Texture, TextureLoader, Vector2, type WebGLRenderer,
+  RepeatWrapping, RGBAFormat, ShaderMaterial, SRGBColorSpace, Texture, TextureLoader, Vector2, type WebGLRenderer,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { FINISHES, type FinishId } from '@/lib/finish'
+import { FINISHES, SHEET, type FinishId } from '@/lib/finish'
 
 const white = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat)
 white.colorSpace = SRGBColorSpace
@@ -22,12 +22,12 @@ export class FinishKit {
     uEdge: { value: -1e5 },          // px: fronts left of this line already wear finish B
   }
   readonly material: MeshStandardMaterial
-  private cache = new Map<FinishId, Promise<Texture>>()
+  private cache = new Map<string, Promise<Texture>>()
   private loader = new TextureLoader()
 
-  /** With `leaf` the fronts are laid with leaves of veneer that wide and that long, every other one turned over like a
-   *  page (book-matched), counted from the axis of the piece. Without it the map simply runs on, `scale` times its size. */
-  constructor(private renderer: WebGLRenderer, private scale = 1, private leaf?: [width: number, length: number]) {
+  /** With `sheet` every wooden part is cut from one sheet of veneer of that size, centred on the axis of the piece.
+   *  Without it the map simply runs on, `scale` times its size. */
+  constructor(private renderer: WebGLRenderer, private scale = 1, private sheet?: [width: number, height: number]) {
     this.material = new MeshStandardMaterial({ roughness: 0.62, metalness: 0 })
     this.material.defines = { ...this.material.defines, USE_UV: '' }
     this.material.onBeforeCompile = (s) => {
@@ -38,12 +38,9 @@ export class FinishKit {
       s.fragmentShader = s.fragmentShader
         .replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>
           uniform sampler2D tA, tB; uniform vec2 sA, sB; uniform vec3 cA, cB; uniform float uEdge, gA, gB; varying vec4 vFace;
-          float turned = 0.0;        // a leaf turned over takes the light a little differently
           // which part of which board a point is cut from: panels show the crown of the grain, frames run straight
           vec2 grain(vec2 size) {
             vec2 g = vFace.y > 2.5 ? vUv.yx : vUv;
-            ${leaf ? `vec2 l = g / vec2(${leaf.map(n => n.toFixed(3))}); float at = fract(l.x + 0.5), over = mod(floor(l.x + 0.5), 2.0);
-            turned = over; return vec2(mix(size.x, size.y, over > 0.5 ? 1.0 - at : at), l.y);` : ''}
             if (vFace.y > 0.5) g += size * vec2(vFace.y < 1.5 ? 0.32 : 0.8, 0.34 + 0.14 * sin(vFace.z + vFace.w)) - vFace.zw;
             return g / size;
           }`)
@@ -51,23 +48,23 @@ export class FinishKit {
           vec3 fa = texture2D(tA, grain(sA)).rgb * cA;
           vec3 fb = texture2D(tB, grain(sB)).rgb * cB;
           float side = smoothstep(uEdge - 24.0, uEdge + 24.0, vUv.x);
-          diffuseColor.rgb *= (1.0 - 0.05 * turned) * mix(fb, fa, side) * mix(vec3(1.0), vec3(0.17, 0.1, 0.06), vFace.x * mix(gB, gA, side));`)
+          diffuseColor.rgb *= mix(fb, fa, side) * mix(vec3(1.0), vec3(0.17, 0.1, 0.06), vFace.x * mix(gB, gA, side));`)
     }
   }
 
   texture(id: FinishId): Promise<Texture> {
-    const { map } = FINISHES[id]
+    const f = FINISHES[id], whole = this.sheet && f.sheet, map = whole ? SHEET : f.map
     if (!map) return Promise.resolve(white)
-    let p = this.cache.get(id)
+    let p = this.cache.get(map)
     if (!p) {
       p = this.loader.loadAsync(map).then((t) => {
         t.colorSpace = SRGBColorSpace
-        t.wrapS = t.wrapT = MirroredRepeatWrapping     // mirrored veneer, the way a joiner lays it
+        t.wrapS = t.wrapT = whole ? RepeatWrapping : MirroredRepeatWrapping     // mirrored veneer, the way a joiner lays it
         t.minFilter = LinearMipmapLinearFilter
         t.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy())
         return t
       })
-      this.cache.set(id, p)
+      this.cache.set(map, p)
     }
     return p
   }
@@ -77,9 +74,9 @@ export class FinishKit {
     const f = FINISHES[id]
     const t = await this.texture(id)
     this.uniforms.tB.value = t
-    if (this.leaf) this.uniforms.sB.value.set(...f.leaf)
+    if (this.sheet) this.uniforms.sB.value.set(...this.sheet)
     else this.uniforms.sB.value.set(f.size[0] * this.scale, f.size[1] * this.scale)
-    this.uniforms.cB.value.set(f.color)
+    this.uniforms.cB.value.set((this.sheet && f.sheet) || f.color)
     this.uniforms.gB.value = f.glaze
   }
   commit() {

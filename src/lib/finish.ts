@@ -8,17 +8,20 @@ export interface Finish {
   id: FinishId
   map: string | null           // oak is drawn (scripts/oak.mjs); the dark veneer is photographed from the workshop's own piece
   size: [number, number]       // one repeat of the veneer, in px of the cabinet
-  leaf: [number, number]       // from where to where across the map one leaf of veneer runs, its crown in the middle
+  sheet?: string               // tint over the whole sheet of oak the process wardrobe is cut from
   color: string                // tint over the veneer, or the paint itself
   label: string                // colour of the text printed on a closed front
   glaze: number                // how dark the patina settles in the profile, 0 to 1
 }
 
+/** A scan of one real sheet of oak veneer, leaf by leaf from the same log: neighbours are alike, no two are the same. */
+export const SHEET = '/wood/oak-sheet.webp'
+
 export const FINISHES: Record<FinishId, Finish> = {
-  oak:   { id: 'oak',   map: '/wood/oak.webp',   size: [640, 828],  leaf: [0.03, 0.6],     color: '#f3e0c3', label: '#1A1C19', glaze: 0.85 },
-  dark:  { id: 'dark',  map: '/wood/dark.webp',  size: [270, 720],  leaf: [0.115, 0.755], color: '#ffffff', label: '#ffffff', glaze: 0.7 },
-  green: { id: 'green', map: null,               size: [100, 100],  leaf: [0, 1],         color: '#215242', label: '#ffffff', glaze: 0.5 },
-  white: { id: 'white', map: null,               size: [100, 100],  leaf: [0, 1],         color: '#d9dad4', label: '#1A1C19', glaze: 0.3 },
+  oak:   { id: 'oak',   map: '/wood/oak.webp',   size: [640, 828],  color: '#f3e0c3', label: '#1A1C19', glaze: 0.85, sheet: '#ffffff' },
+  dark:  { id: 'dark',  map: '/wood/dark.webp',  size: [270, 720],  color: '#ffffff', label: '#ffffff', glaze: 0.7, sheet: '#a57a72' },
+  green: { id: 'green', map: null,               size: [100, 100],  color: '#215242', label: '#ffffff', glaze: 0.5 },
+  white: { id: 'white', map: null,               size: [100, 100],  color: '#d9dad4', label: '#1A1C19', glaze: 0.3 },
 }
 export const FINISH_IDS = Object.keys(FINISHES) as FinishId[]
 
