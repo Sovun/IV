@@ -16,7 +16,7 @@ export interface Section {
 
 export const SECTIONS: Section[] = [
   { key: 'Kitchens',              slug: 'kitchens',  front: 'niche', rest: 1,    lead: '/lead/kitchens.jpg' },
-  { key: 'Wardrobes_and_Bedroom', slug: 'wardrobes', front: 'pair',  rest: 0.82,   lead: '/lead/wardrobes.jpg' },
+  { key: 'Wardrobes_and_Bedroom', slug: 'wardrobes', front: 'pair',  rest: 0.94,   lead: '/lead/wardrobes.jpg' },
   { key: 'Doors',                 slug: 'doors',     front: 'right', rest: 0.82, lead: '/lead/doors.jpg' },
   { key: 'Stairs',                slug: 'stairs',    front: 'niche', rest: 1,    lead: '/lead/stairs.jpg' },
   { key: 'Tables',                slug: 'tables',    front: 'down',  rest: 0.96,   lead: '/lead/tables.jpg' },

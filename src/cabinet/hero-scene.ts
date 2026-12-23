@@ -3,7 +3,7 @@
 // links, the labels and the focus; this draws the furniture.
 import {
   AmbientLight, BoxGeometry, Color, CylinderGeometry, DirectionalLight, Group, type Material, type Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, ShadowMaterial, type Vector2, Vector3, WebGLRenderer,
+  PCFShadowMap, PerspectiveCamera, Raycaster, Scene, ShaderMaterial, ShadowMaterial, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import type { Front } from '@/lib/sections'
 import { clamp, lerp } from './ease'
@@ -17,12 +17,17 @@ export interface Layout { width: number; height: number; cells: CellSpec[]; runs
 const T = 13             // thickness of a front
 const GAP = 1.6          // shadow gap around a front
 const WALL = 9            // half a carcass board: two compartments share one of 18
-// radians: a door stops at 107 degrees like any cabinet hinge, a flap stops level, under the worktop or above the floor
-const OPEN = { x: 1.57, y: 1.86 }
+// radians: a door stops at 107 degrees like any cabinet hinge, a flap stops level, under the worktop or above the floor.
+// A pair stands between neighbours, so its hinges stop short: its handles stay clear of the fronts beside it.
+const OPEN = { door: 1.86, pair: 1.47, flap: 1.57 }
 
 /** A rod between a point on a front and a point in the carcass: a hinge arm or a stay. It follows the front. */
 interface Rod { m: Mesh; group: Group; on: Vector3; to: Vector3; len?: number }
-interface Cell { spec: CellSpec; hinges: { group: Group; axis: 'x' | 'y'; dir: number }[]; rods: Rod[]; photo: Mesh; amount: number; cx: number; cy: number; pw: number; ph: number }
+/** One front on its hinges. `side` points from the hinge line to the front, `reach` is how far the front goes. */
+interface Hinge { group: Group; axis: 'x' | 'y'; dir: number; side: number; reach: number; full: number }
+/** A hand on a front: which one, how far from its hinge, and how far beside that spot the pointer is. */
+export interface Hold { i: number; hinge: Hinge; arm: number; off: number }
+interface Cell { spec: CellSpec; hinges: Hinge[]; rods: Rod[]; photo: Mesh; amount: number; cx: number; cy: number; pw: number; ph: number }
 
 /** The width of the frame around a front's panel. */
 const frameOf = ({ w, h, front }: CellSpec, small: boolean) =>
@@ -34,6 +39,7 @@ export class HeroScene {
   private scene = new Scene()
   private camera = new PerspectiveCamera()
   private root = new Group()
+  private ray = new Raycaster()
   private sun = new DirectionalLight(0xffffff, 2.2)
   private cells: Cell[] = []
   private L: Layout | null = null
@@ -148,15 +154,17 @@ export class HeroScene {
       const t = this.small ? 3.4 : 5, frame = frameOf(c, this.small), inset = frame * 0.46
       const L_ = cx - fw / 2, R = cx + fw / 2, U = cy + fh / 2, B = cy - fh / 2
       const bh = Math.min(fh * 0.3, 150), bw = Math.min(fw * 0.3, 120)
-      // a front turns about an edge of its back; the one that lifts turns about its face, to stay clear of the worktop
+      // a front turns about an edge of its face and so stays within its own compartment; the one that drops turns about
+      // its back, and so do the doors of the small cabinet: nobody pulls them, and they would hide too much of the photos
       const door = (w: number, h: number, ox: number, oy: number, px: number, py: number, dir: number, bar: [number, number]) => {
-        const g = new Group(), axis = flap ? 'x' as const : 'y' as const, back = c.front === 'up' ? -T : 0
+        const g = new Group(), axis = flap ? 'x' as const : 'y' as const, back = c.front === 'down' || (this.small && !flap) ? 0 : -T
         g.position.set(px, py, -T - back); this.root.add(g)
         add(mesh(framedFront(w, h, T, ox, oy, frame, flap), veneer, true, true), ox - px, oy - py, back + T / 2, g)
         add(mesh(grip(flap ? bw : bh, !flap, t, t * (this.small ? 1.5 : 1.9)), this.steel, true, true), bar[0] - px, bar[1] - py, back + T, g)
-        hinges.push({ group: g, axis, dir })
         // concealed hinges: a cup let into the frame, a plate on the wall of the carcass, an arm between them
-        const s = Math.sign((flap ? oy - py : ox - px)), cup = Math.min(frame * 0.27, 9.5 * u), at = frame * 0.5
+        const s = Math.sign((flap ? oy - py : ox - px))
+        hinges.push({ group: g, axis, dir, side: s, reach: flap ? h : w, full: flap ? OPEN.flap : c.front === 'pair' ? (this.small ? 1.62 : OPEN.pair) : OPEN.door })
+        const cup = Math.min(frame * 0.27, 9.5 * u), at = frame * 0.5
         const span = flap ? w : h, n = span < 250 * u ? 2 : span < 420 * u ? 3 : 4
         for (let k = 0; k < n; k++) {
           const q = (k / (n - 1) - 0.5) * (span - Math.min(span * 0.3, 104 * u))
@@ -201,7 +209,7 @@ export class HeroScene {
     const c = this.cells[i]
     if (!c) return
     c.amount = amount
-    for (const h of c.hinges) h.group.rotation[h.axis] = h.dir * amount * OPEN[h.axis]
+    for (const h of c.hinges) h.group.rotation[h.axis] = h.dir * amount * h.full
     for (const { m, group, on, to, len } of c.rods) {
       m.position.copy(to)
       const end = new Vector3().copy(on).applyEuler(group.rotation).add(group.position)
@@ -212,6 +220,47 @@ export class HeroScene {
     this.renderer.shadowMap.needsUpdate = true
     this.dirty = true
   }
+  /** The front seen at a point of the stage, in px from its top left corner, or a finger's breadth away: an open front
+   *  is seen edge on and is only a narrow strip. */
+  pick(x: number, y: number): Hold | null {
+    for (const [dx, dy] of [[0, 0], [-10, 0], [10, 0], [0, -10], [0, 10]]) {
+      const hold = this.hit(x + dx, y + dy)
+      if (hold) return { ...hold, off: hold.off + (hold.hinge.axis === 'x' ? -dy : dx) }
+    }
+    return null
+  }
+  private hit(x: number, y: number): Hold | null {
+    if (!this.L) return null
+    this.ray.setFromCamera(new Vector2((x / this.L.width) * 2 - 1, 1 - (y / this.L.height) * 2), this.camera)
+    let best = Infinity, hold: Hold | null = null as Hold | null
+    this.cells.forEach((c, i) => c.hinges.forEach(hinge => {
+      const hit = this.ray.intersectObject(hinge.group)[0]
+      if (!hit || hit.distance > best) return
+      best = hit.distance
+      // close to the hinge a small move would throw the front wide open, so the hand never works on a shorter arm than this
+      const arm = clamp(hinge.side * hinge.group.worldToLocal(hit.point)[hinge.axis === 'x' ? 'y' : 'x'], hinge.reach * 0.45, hinge.reach)
+      hold = { i, hinge, arm, off: this.seen(hinge, arm, c.amount) - this.along(hinge, x, y) }
+    }))
+    return hold
+  }
+  /** How far open a front must stand for the spot that is held to be under the pointer. */
+  pull({ i, hinge, arm, off }: Hold, x: number, y: number) {
+    const want = this.along(hinge, x, y) + off, now = this.cells[i].amount
+    let best = Infinity, to = now
+    for (let a = 0; a <= 1; a += 1 / 240) {
+      const miss = Math.abs(this.seen(hinge, arm, a) - want) + Math.abs(a - now)       // of two places equally near, the one it is closer to
+      if (miss < best) { best = miss; to = a }
+    }
+    return to
+  }
+  // both across the hinge line, in px from the middle of the screen: where the pointer is, where a spot on a front is seen
+  private along(h: Hinge, x: number, y: number) { return h.axis === 'x' ? this.L!.height / 2 - y : x - this.L!.width / 2 }
+  private seen(h: Hinge, arm: number, amount: number) {
+    const a = amount * h.full, at = (h.axis === 'x' ? h.group.position.y : h.group.position.x) + h.side * arm * Math.cos(a)
+    const eye = h.axis === 'x' ? this.eye.y : this.eye.x
+    return eye + ((at - eye) * this.D) / (this.D - h.group.position.z - arm * Math.sin(a))
+  }
+
   /** How far the photo's edges stand inside the edges of its opening, seen from straight ahead, in px. */
   inset(i: number) {
     const c = this.cells[i], f = this.D / (this.D + this.depth - 2), { w, h } = c.spec
@@ -221,6 +270,26 @@ export class HeroScene {
     }
   }
   amount(i: number) { return this.cells[i]?.amount ?? 0 }
+
+  /** How far from its hinge a front still hides the compartment, in px; of a pair, the left one. */
+  cover(i: number) {
+    const { hinges: [h], amount } = this.cells[i]
+    return h.side * (this.seen(h, h.reach, amount) - (h.axis === 'x' ? h.group.position.y : h.group.position.x))
+  }
+  /** Whether the label belongs on the photo: a front seen this narrow squeezes it, and leaves it room beside. `was`: it is
+   *  there already, and does not go back at once when the view drifts. */
+  clear(i: number, was: boolean) {
+    const [h] = this.cells[i].hinges
+    return !h || this.cover(i) < (h.axis === 'x' ? Math.min(h.reach * 0.6, h.reach - 68) : h.reach * 0.48) + (was ? h.reach * 0.07 : 0)        // 68: a line of text with air around it
+  }
+  /** The css transform that lays a flat drawing of the compartment's size on its front as it stands now. */
+  face(i: number) {
+    const { hinges: [h], amount, spec } = this.cells[i], { width: W, height: H } = this.L!, p = h.group.position
+    if (!amount) return 'none'
+    const px = (...n: number[]) => n.map(v => `${v.toFixed(2)}px`).join(), a = h.dir * amount * h.full
+    const ex = W / 2 + this.eye.x - spec.x, ey = H / 2 - this.eye.y - spec.y, x = W / 2 + p.x - spec.x, y = H / 2 - p.y - spec.y
+    return `translate(${px(ex, ey)}) perspective(${px(this.D)}) translate(${px(-ex, -ey)}) translate3d(${px(x, y, p.z)}) ${h.axis === 'x' ? `rotateX(${-a}rad)` : `rotateY(${a}rad)`} translate3d(${px(-x, -y, -p.z)})`
+  }
   /** Where the flat of a front's panel begins, in px from the front's edge. */
   panel(i: number) { return frameOf(this.cells[i].spec, this.small) * 1.6 }
 

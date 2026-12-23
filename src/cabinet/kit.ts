@@ -25,7 +25,9 @@ export class FinishKit {
   private cache = new Map<FinishId, Promise<Texture>>()
   private loader = new TextureLoader()
 
-  constructor(private renderer: WebGLRenderer, private scale = 1) {
+  /** With `leaf` the fronts are laid with leaves of veneer that wide and that long, every other one turned over like a
+   *  page (book-matched), counted from the axis of the piece. Without it the map simply runs on, `scale` times its size. */
+  constructor(private renderer: WebGLRenderer, private scale = 1, private leaf?: [width: number, length: number]) {
     this.material = new MeshStandardMaterial({ roughness: 0.62, metalness: 0 })
     this.material.defines = { ...this.material.defines, USE_UV: '' }
     this.material.onBeforeCompile = (s) => {
@@ -36,9 +38,12 @@ export class FinishKit {
       s.fragmentShader = s.fragmentShader
         .replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>
           uniform sampler2D tA, tB; uniform vec2 sA, sB; uniform vec3 cA, cB; uniform float uEdge, gA, gB; varying vec4 vFace;
+          float turned = 0.0;        // a leaf turned over takes the light a little differently
           // which part of which board a point is cut from: panels show the crown of the grain, frames run straight
           vec2 grain(vec2 size) {
             vec2 g = vFace.y > 2.5 ? vUv.yx : vUv;
+            ${leaf ? `vec2 l = g / vec2(${leaf.map(n => n.toFixed(3))}); float at = fract(l.x + 0.5), over = mod(floor(l.x + 0.5), 2.0);
+            turned = over; return vec2(mix(size.x, size.y, over > 0.5 ? 1.0 - at : at), l.y);` : ''}
             if (vFace.y > 0.5) g += size * vec2(vFace.y < 1.5 ? 0.32 : 0.8, 0.34 + 0.14 * sin(vFace.z + vFace.w)) - vFace.zw;
             return g / size;
           }`)
@@ -46,7 +51,7 @@ export class FinishKit {
           vec3 fa = texture2D(tA, grain(sA)).rgb * cA;
           vec3 fb = texture2D(tB, grain(sB)).rgb * cB;
           float side = smoothstep(uEdge - 24.0, uEdge + 24.0, vUv.x);
-          diffuseColor.rgb *= mix(fb, fa, side) * mix(vec3(1.0), vec3(0.17, 0.1, 0.06), vFace.x * mix(gB, gA, side));`)
+          diffuseColor.rgb *= (1.0 - 0.05 * turned) * mix(fb, fa, side) * mix(vec3(1.0), vec3(0.17, 0.1, 0.06), vFace.x * mix(gB, gA, side));`)
     }
   }
 
@@ -72,7 +77,8 @@ export class FinishKit {
     const f = FINISHES[id]
     const t = await this.texture(id)
     this.uniforms.tB.value = t
-    this.uniforms.sB.value.set(f.size[0] * this.scale, f.size[1] * this.scale)
+    if (this.leaf) this.uniforms.sB.value.set(...f.leaf)
+    else this.uniforms.sB.value.set(f.size[0] * this.scale, f.size[1] * this.scale)
     this.uniforms.cB.value.set(f.color)
     this.uniforms.gB.value = f.glaze
   }

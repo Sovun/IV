@@ -11,7 +11,7 @@ import {
 import { Drafting, type Words } from './drafting'
 import { clamp, lerp, smooth, softClose } from './ease'
 import { board, contactTexture, FinishKit, mesh, plane } from './kit'
-import { BAY, D, DOOR, DRAWER, FOOT, FRONT, GAP, GRIP, H, LEVEL, NICHE, RAIL, SHEET, SHELF, SHELVES, SOCKET, T, W, type Sheet } from './wardrobe'
+import { BAY, D, DOOR, DRAWER, FOOT, FRONT, GAP, GRIP, H, LEAF, LEVEL, NICHE, RAIL, SHEET, SHELF, SHELVES, SOCKET, T, W, type Sheet } from './wardrobe'
 
 /** Soft shade where a wall of the niche meets its neighbours: left, right, top, bottom of the plane. */
 function corners(l: number, r: number, t: number, b: number) {
@@ -105,7 +105,7 @@ export class BuildScene {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.75 : 2))
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = PCFShadowMap
-    this.kit = new FinishKit(this.renderer, 0.3)
+    this.kit = new FinishKit(this.renderer, 1, LEAF)
     this.kit.material.shadowSide = FrontSide          // shadows start at the lit face, or light leaks in along every joint
 
     this.scene.add(new AmbientLight(0xf4f6ff, 1.9), this.sun)
